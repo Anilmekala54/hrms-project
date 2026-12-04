@@ -148,6 +148,8 @@ Create the tables, your admin account and (optionally) the starter departments:
 sudo -u hrms venv/bin/alembic upgrade head
 sudo -u hrms venv/bin/python -m scripts.create_admin --email admin@yourcompany.com
 sudo -u hrms venv/bin/python -m scripts.seed_departments     # optional
+sudo -u hrms venv/bin/python -m scripts.seed_designations    # optional
+sudo -u hrms venv/bin/python -m scripts.seed_holidays        # optional (edit the list first)
 ```
 
 ## 7. Run the API as a service

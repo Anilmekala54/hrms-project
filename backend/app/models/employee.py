@@ -10,6 +10,7 @@ from app.models.mixins import TimestampMixin
 
 if TYPE_CHECKING:
     from app.models.department import Department
+    from app.models.designation import Designation
     from app.models.user import User
 
 
@@ -44,8 +45,10 @@ class Employee(TimestampMixin, Base):
     department_id: Mapped[int] = mapped_column(
         ForeignKey("departments.id", ondelete="RESTRICT"), nullable=False
     )
-    # Plain text for v1; can become a FK to a designations table later.
-    designation: Mapped[str] = mapped_column(String(100), nullable=False)
+    # Job title from the designations list (must belong to the same department)
+    designation_id: Mapped[int] = mapped_column(
+        ForeignKey("designations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
     manager_id: Mapped[int | None] = mapped_column(
         ForeignKey("employees.id", ondelete="SET NULL"), nullable=True
     )
@@ -64,6 +67,7 @@ class Employee(TimestampMixin, Base):
     # --- Relationships ---
     user: Mapped["User"] = relationship(back_populates="employee")
     department: Mapped["Department"] = relationship(back_populates="employees")
+    designation_ref: Mapped["Designation"] = relationship(back_populates="employees", lazy="joined")
     manager: Mapped["Employee | None"] = relationship(
         remote_side="Employee.id", back_populates="direct_reports"
     )
@@ -78,6 +82,15 @@ class Employee(TimestampMixin, Base):
     @property
     def full_name(self) -> str:
         return f"{self.first_name} {self.last_name}"
+
+    @property
+    def designation(self) -> str:
+        """The job title text, e.g. "Senior Engineer" (kept so API responses stay simple)."""
+        return self.designation_ref.title if self.designation_ref else ""
+
+    @property
+    def designation_level(self) -> str | None:
+        return self.designation_ref.level if self.designation_ref else None
 
     def __repr__(self) -> str:
         return f"<Employee id={self.id} code={self.employee_code!r}>"

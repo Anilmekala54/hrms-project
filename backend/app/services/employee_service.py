@@ -13,7 +13,7 @@ from sqlalchemy import Integer, cast, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from app.models import Department, Employee, User
+from app.models import Department, Designation, Employee, User
 from app.models.enums import EmploymentStatus, UserRole
 from app.schemas.employee import ContactUpdate, EmployeeCreate, EmployeeUpdate
 from app.services.account_service import set_password
@@ -49,6 +49,7 @@ def list_employees(
     employment_status: EmploymentStatus | None,
     page: int,
     page_size: int,
+    designation_id: int | None = None,
 ) -> dict:
     conditions = []
     if search:
@@ -57,15 +58,24 @@ def list_employees(
             full_name.contains(search, autoescape=True),
             Employee.employee_code.contains(search, autoescape=True),
             Employee.email.contains(search, autoescape=True),
+            Designation.title.contains(search, autoescape=True),
         ))
     if department_id:
         conditions.append(Employee.department_id == department_id)
+    if designation_id:
+        conditions.append(Employee.designation_id == designation_id)
     if employment_status:
         conditions.append(Employee.employment_status == employment_status)
 
-    total = db.scalar(select(func.count(Employee.id)).where(*conditions))
+    # Joined with designations so the search can match job titles too
+    total = db.scalar(
+        select(func.count(Employee.id))
+        .join(Designation, Employee.designation_id == Designation.id)
+        .where(*conditions)
+    )
     items = db.scalars(
         select(Employee)
+        .join(Designation, Employee.designation_id == Designation.id)
         .options(joinedload(Employee.department), joinedload(Employee.user))
         .where(*conditions)
         # Length first so EMP-9999 sorts before EMP-10000
@@ -99,6 +109,18 @@ def _check_department(db: Session, department_id: int) -> None:
     department = db.get(Department, department_id)
     if department is None or not department.is_active:
         raise field_error(422, "Fix 1 field to continue", {"department_id": "Choose a department."})
+
+
+def _check_designation(db: Session, designation_id: int, department_id: int, current_id: int | None = None) -> None:
+    """The designation must exist, belong to the chosen department, and be active
+    (an employee may keep a designation that was deactivated after they got it)."""
+    designation = db.get(Designation, designation_id)
+    if designation is None or designation.department_id != department_id:
+        raise field_error(422, "Fix 1 field to continue",
+                          {"designation_id": "Choose a designation from this department."})
+    if not designation.is_active and designation_id != current_id:
+        raise field_error(422, "Fix 1 field to continue",
+                          {"designation_id": "This designation is no longer in use. Choose another."})
 
 
 def _check_manager(db: Session, manager_id: int | None, employee_id: int | None = None) -> None:
@@ -181,7 +203,7 @@ def _commit(db: Session) -> None:
 
 _EMPLOYEE_FIELDS = (
     "first_name", "last_name", "email", "phone", "date_of_birth", "gender", "address",
-    "employee_code", "department_id", "designation", "manager_id", "joining_date",
+    "employee_code", "department_id", "designation_id", "manager_id", "joining_date",
     "employment_status", "employment_type",
 )
 
@@ -192,6 +214,7 @@ def create_employee(db: Session, data: EmployeeCreate, acting_user: User) -> Emp
     _check_permissions(acting_user, data.role)
     _check_unique(db, data.employee_code, data.email, login_email)
     _check_department(db, data.department_id)
+    _check_designation(db, data.designation_id, data.department_id)
     _check_manager(db, data.manager_id)
 
     # The user and employee rows are saved in ONE transaction:
@@ -215,6 +238,7 @@ def update_employee(db: Session, employee: Employee, data: EmployeeUpdate, actin
         raise HTTPException(status.HTTP_403_FORBIDDEN, "You cannot deactivate your own account")
     _check_unique(db, data.employee_code, data.email, exclude_employee_id=employee.id)
     _check_department(db, data.department_id)
+    _check_designation(db, data.designation_id, data.department_id, current_id=employee.designation_id)
     _check_manager(db, data.manager_id, employee_id=employee.id)
 
     for field in _EMPLOYEE_FIELDS:

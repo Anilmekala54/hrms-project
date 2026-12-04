@@ -56,7 +56,7 @@ def login(data: LoginRequest, db: Session = Depends(get_db)):
     return _token_response(user)
 
 
-@router.get("/me", response_model=CurrentUserResponse)
+@router.get("/me",response_model=CurrentUserResponse)
 def me(current_user: User = Depends(get_authenticated_user)):
     return current_user
 

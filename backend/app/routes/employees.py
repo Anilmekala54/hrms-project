@@ -32,8 +32,9 @@ def create_employee(
 
 @router.get("", response_model=Page[EmployeeListItem])
 def list_employees(
-    q: str | None = Query(default=None, max_length=100, description="Search name, ID or email"),
+    q: str | None = Query(default=None, max_length=100, description="Search name, ID, email or designation"),
     department_id: int | None = Query(default=None, gt=0),
+    designation_id: int | None = Query(default=None, gt=0),
     status: EmploymentStatus | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
@@ -41,7 +42,7 @@ def list_employees(
     _: User = Depends(require_staff),
 ):
     search = q.strip() if q else None
-    return service.list_employees(db, search, department_id, status, page, page_size)
+    return service.list_employees(db, search, department_id, status, page, page_size, designation_id)
 
 
 # Declared before "/{employee_id}" so "next-code" is not read as an id.

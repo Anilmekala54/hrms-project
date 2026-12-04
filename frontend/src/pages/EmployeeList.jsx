@@ -13,6 +13,7 @@ import StatusChangeDialog from '../components/employees/StatusChangeDialog'
 import { usePageTitle } from '../components/layout/PageTitle'
 import useApi from '../hooks/useApi'
 import { listDepartments } from '../services/departmentService'
+import { listDesignations } from '../services/designationService'
 import { listEmployees } from '../services/employeeService'
 import { EMPLOYMENT_STATUS } from '../utils/constants'
 
@@ -28,6 +29,7 @@ export default function EmployeeList() {
   const q = params.get('q') || ''
   const status = params.get('status') || ''
   const departmentId = params.get('department_id') || ''
+  const designationId = params.get('designation_id') || ''
   const page = Number(params.get('page')) || 1
 
   const [searchText, setSearchText] = useState(q)
@@ -50,14 +52,19 @@ export default function EmployeeList() {
   }, [searchText])
 
   const employees = useApi(
-    () => listEmployees({ q, status, department_id: departmentId, page, page_size: PAGE_SIZE }),
-    [q, status, departmentId, page],
+    () => listEmployees({ q, status, department_id: departmentId, designation_id: designationId, page, page_size: PAGE_SIZE }),
+    [q, status, departmentId, designationId, page],
   )
   const departments = useApi(listDepartments)
+  const designations = useApi(listDesignations)
 
   const result = employees.data
   const departmentOptions = departments.data ?? []
-  const hasFilters = Boolean(q || status || departmentId)
+  const hasFilters = Boolean(q || status || departmentId || designationId)
+  // Designation filter lists only the chosen department's designations
+  const designationOptions = (designations.data ?? []).filter(
+    (d) => !departmentId || String(d.department.id) === departmentId,
+  )
   const activeHeadcount = departmentOptions.reduce((sum, d) => sum + d.employee_count, 0)
 
   return (
@@ -80,7 +87,7 @@ export default function EmployeeList() {
             type="search"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            placeholder="Search name, ID or email"
+            placeholder="Search name, ID, email or job title"
             className={`${selectClass} w-full pl-9 pr-3`}
           />
         </label>
@@ -96,11 +103,22 @@ export default function EmployeeList() {
         <select
           aria-label="Filter by department"
           value={departmentId}
-          onChange={(e) => updateParams({ department_id: e.target.value })}
+          onChange={(e) => updateParams({ department_id: e.target.value, designation_id: '' })}
           className={selectClass}
         >
           <option value="">All departments</option>
           {departmentOptions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
+        <select
+          aria-label="Filter by designation"
+          value={designationId}
+          onChange={(e) => updateParams({ designation_id: e.target.value })}
+          className={selectClass}
+        >
+          <option value="">All designations</option>
+          {designationOptions.map((d) => (
+            <option key={d.id} value={d.id}>{departmentId ? d.title : `${d.title} · ${d.department.name}`}</option>
+          ))}
         </select>
         {employees.loading && result && <Spinner className="self-center text-muted" />}
       </div>

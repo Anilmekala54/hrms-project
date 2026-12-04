@@ -34,18 +34,20 @@ os.environ["SQL_ECHO"] = "false"
 # ---------------------------------------------------------------- 2. now it is safe to import the app
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import create_engine, text  # noqa: E402
+from sqlalchemy import create_engine, select, text  # noqa: E402
 
 import app.models  # noqa: E402,F401  (registers all tables)
 from app.core.security import hash_password  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models import Department, User  # noqa: E402
+from app.models import Department, Designation, User  # noqa: E402
 from app.models.enums import UserRole  # noqa: E402
+from app.services.leave_service import ensure_default_types  # noqa: E402
 
 assert engine.url.database == _test_url.database, "App is not using the test database"
 
 DEFAULT_PASSWORD = "Passw0rd1"
+KEEP_TABLES = {"leave_types"}  # reference data, created once per test run
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -58,6 +60,8 @@ def test_database():
 
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+    with SessionLocal() as session:
+        ensure_default_types(session)  # Casual 12, Sick 8, Paid 18 (as the migration creates)
     yield
     engine.dispose()
 
@@ -69,6 +73,8 @@ def clean_tables():
     with engine.begin() as conn:
         conn.execute(text("SET FOREIGN_KEY_CHECKS = 0"))
         for table in reversed(Base.metadata.sorted_tables):
+            if table.name in KEEP_TABLES:
+                continue
             # DELETE is much faster than TRUNCATE for the few rows a test creates
             conn.execute(text(f"DELETE FROM `{table.name}`"))
         conn.execute(text("SET FOREIGN_KEY_CHECKS = 1"))
@@ -153,12 +159,40 @@ def department(db):
     return dept
 
 
-_numbers = itertools.count(1)
+@pytest.fixture
+def designation_for(db):
+    """designation_for(department_id, title="Staff") -> that designation, created if needed."""
+
+    def _for(department_id, title="Staff", level=None):
+        found = db.scalar(select(Designation).where(
+            Designation.department_id == department_id, Designation.title == title
+        ))
+        if found:
+            return found
+        created = Designation(title=title, department_id=department_id, level=level)
+        db.add(created)
+        db.commit()
+        db.refresh(created)
+        return created
+
+    return _for
 
 
 @pytest.fixture
-def employee_payload(department):
-    """employee_payload(**overrides) -> a valid POST /api/employees body with unique ID and email."""
+def designation(department, designation_for):
+    """The default designation: Software Engineer (L2) in Engineering."""
+    return designation_for(department.id, "Software Engineer", "L2")
+
+
+# Automatic IDs start at EMP-5001 so they never collide with the IDs some
+# tests set by hand (EMP-0101, EMP-0110, ...).
+_numbers = itertools.count(5001)
+
+
+@pytest.fixture
+def employee_payload(db, designation, designation_for):
+    """employee_payload(**overrides) -> a valid POST /api/employees body with unique ID and email.
+    If only department_id is overridden, a designation from that department is picked."""
 
     def _payload(**overrides):
         n = next(_numbers)
@@ -167,11 +201,14 @@ def employee_payload(department):
             "last_name": f"Person{chr(65 + n % 26)}",
             "email": f"employee{n}@example.com",
             "employee_code": f"EMP-{n:04d}",
-            "department_id": department.id,
-            "designation": "Software Engineer",
+            "department_id": designation.department_id,
+            "designation_id": designation.id,
             "joining_date": "2025-06-12",
             "temporary_password": "Welcome123",
         }
+        other_department = overrides.get("department_id")
+        if other_department and "designation_id" not in overrides and db.get(Department, other_department):
+            body["designation_id"] = designation_for(other_department).id
         body.update(overrides)
         return body
 

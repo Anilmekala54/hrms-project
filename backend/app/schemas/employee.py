@@ -61,7 +61,7 @@ class EmployeeBase(BaseModel):
     # Employment information
     employee_code: str = Field(description="Format EMP-0000")
     department_id: int = Field(gt=0)
-    designation: str = Field(min_length=2, max_length=100)
+    designation_id: int = Field(gt=0)  # from the designations list, same department
     manager_id: int | None = Field(default=None, gt=0)
     joining_date: date
     employment_status: EmploymentStatus = EmploymentStatus.PROBATION
@@ -70,7 +70,7 @@ class EmployeeBase(BaseModel):
 
     @field_validator(
         "first_name", "last_name", "email", "phone", "address",
-        "employee_code", "designation", mode="before",
+        "employee_code", mode="before",
     )
     @classmethod
     def trim(cls, value):
@@ -222,7 +222,9 @@ class EmployeeListItem(BaseModel):
     full_name: str
     email: str
     phone: str | None
-    designation: str
+    designation: str             # job title text
+    designation_id: int
+    designation_level: str | None
     department: DepartmentBrief
     joining_date: date
     employment_status: EmploymentStatus

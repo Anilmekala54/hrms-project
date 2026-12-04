@@ -7,7 +7,9 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.database import engine
-from app.routes import auth, dashboard, departments, employees, profile
+from app.routes import (
+    attendance, auth, dashboard, departments, designations, employees, holidays, leave, profile,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -41,9 +43,13 @@ app.add_middleware(
 # All API routes live under /api
 app.include_router(auth.router, prefix="/api")
 app.include_router(departments.router, prefix="/api")
+app.include_router(designations.router, prefix="/api")
 app.include_router(employees.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(profile.router, prefix="/api")
+app.include_router(attendance.router, prefix="/api")
+app.include_router(leave.router, prefix="/api")
+app.include_router(holidays.router, prefix="/api")
 
 
 @app.get("/")

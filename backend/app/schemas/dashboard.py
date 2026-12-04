@@ -3,7 +3,9 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict
 
 from app.models.enums import EmploymentStatus
+from app.schemas.attendance import TodayCounts
 from app.schemas.employee import EmployeeDetail
+from app.schemas.leave import LeaveRequestOut
 
 
 class StatusCounts(BaseModel):
@@ -43,6 +45,9 @@ class RecentEmployee(BaseModel):
 
 class AdminDashboard(BaseModel):
     stats: AdminStats
+    attendance_today: TodayCounts
+    pending_leave_count: int
+    pending_leave: list[LeaveRequestOut]   # oldest first, up to 4
     departments: list[DepartmentHeadcount]
     recent_employees: list[RecentEmployee]
 

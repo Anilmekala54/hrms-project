@@ -11,7 +11,7 @@ export async function changePassword(currentPassword, newPassword) {
     current_password: currentPassword,
     new_password: newPassword,
   })
-  return data // { access_token, token_type, expires_in, user }
+  return data 
 }
 
 export async function getCurrentUser() {

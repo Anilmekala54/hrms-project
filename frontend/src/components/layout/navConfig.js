@@ -24,15 +24,15 @@ export const STAFF_NAV = [
     items: [
       { to: '/employees', label: 'Employees', icon: Users },
       { to: '/departments', label: 'Departments', icon: Building2 },
-      { to: '/designations', label: 'Designations', icon: Star, soon: true },
+      { to: '/designations', label: 'Designations', icon: Star },
     ],
   },
   {
     heading: 'Time',
     items: [
-      { to: '/attendance', label: 'Attendance', icon: Clock, soon: true },
-      { to: '/leave', label: 'Leave Management', icon: CalendarDays, soon: true },
-      { to: '/holidays', label: 'Holidays', icon: Sun, soon: true },
+      { to: '/attendance', label: 'Attendance', icon: Clock },
+      { to: '/leave', label: 'Leave Management', icon: CalendarDays, badge: 'pendingLeave' },
+      { to: '/holidays', label: 'Holidays', icon: Sun },
     ],
   },
   {
@@ -48,9 +48,10 @@ export const EMPLOYEE_NAV = [
   {
     items: [
       { to: '/me', label: 'My Dashboard', icon: House, end: true },
-      { to: '/me/attendance', label: 'My Attendance', icon: Clock, soon: true },
-      { to: '/me/leave/apply', label: 'Apply for Leave', icon: CalendarDays, soon: true },
-      { to: '/me/leave/history', label: 'Leave History', icon: ListChecks, soon: true },
+      { to: '/me/attendance', label: 'My Attendance', icon: Clock },
+      { to: '/me/leave/apply', label: 'Apply for Leave', icon: CalendarDays },
+      { to: '/me/leave/history', label: 'Leave History', icon: ListChecks },
+      { to: '/holidays', label: 'Holidays', icon: Sun },
       { to: '/me/profile', label: 'My Profile', icon: User },
     ],
   },

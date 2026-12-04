@@ -114,7 +114,7 @@ def test_failed_create_leaves_no_orphan_login(client, admin_headers, create_empl
     ("joining_date", "1900-01-01"),
     ("first_name", "R0han"),
     ("first_name", "   "),
-    ("designation", "X"),
+    ("designation_id", 0),
     ("temporary_password", "password"),
     ("temporary_password", "a1"),
     ("role", "superuser"),
@@ -241,7 +241,7 @@ def test_bad_list_parameters(client, admin_headers, params):
 
 def _full(employee, **changes):
     keys = ["first_name", "last_name", "email", "phone", "date_of_birth", "gender", "address",
-            "employee_code", "designation", "joining_date", "employment_status", "employment_type"]
+            "employee_code", "designation_id", "joining_date", "employment_status", "employment_type"]
     body = {k: employee[k] for k in keys}
     body.update(department_id=employee["department"]["id"],
                 manager_id=employee["manager"]["id"] if employee.get("manager") else None,
@@ -250,10 +250,11 @@ def _full(employee, **changes):
     return body
 
 
-def test_edit_employee(client, admin_headers, create_employee, db):
+def test_edit_employee(client, admin_headers, create_employee, db, department, designation_for):
     e = create_employee()
+    senior = designation_for(department.id, "Senior Engineer", "L3")
     response = client.put(f"/api/employees/{e['id']}", headers=admin_headers,
-                          json=_full(e, designation="Senior Engineer", role="hr"))
+                          json=_full(e, designation_id=senior.id, role="hr"))
     assert response.status_code == 200
     assert response.json()["designation"] == "Senior Engineer"
     assert response.json()["account"]["role"] == "hr"
@@ -379,9 +380,9 @@ def test_employee_updates_own_contact(client, create_employee, employee_login):
 
 
 def test_self_service_cannot_change_job_details(client, create_employee, employee_login):
-    e = create_employee(designation="Software Engineer")
+    e = create_employee()
     response = client.patch("/api/profile/contact", headers=employee_login(e),
-                            json={"phone": "+91 99999 11111", "designation": "CEO", "employee_code": "EMP-9999"})
+                            json={"phone": "+91 99999 11111", "designation_id": 999, "employee_code": "EMP-9999"})
     assert response.status_code == 200
     assert response.json()["designation"] == "Software Engineer"
     assert response.json()["employee_code"] == e["employee_code"]

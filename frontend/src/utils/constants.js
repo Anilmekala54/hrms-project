@@ -45,4 +45,9 @@ export const STATUS_BY_VALUE = toMap(EMPLOYMENT_STATUS)
 export const TYPE_BY_VALUE = toMap(EMPLOYMENT_TYPES)
 export const GENDER_BY_VALUE = toMap(GENDERS)
 
+export const HOLIDAY_TYPES = [
+  { value: 'public', label: 'Public', tone: 'neutral', hint: 'Office closed. Not counted as leave; nobody is marked absent.' },
+  { value: 'optional', label: 'Optional', tone: 'warning', hint: 'A normal working day. Employees who want it off apply for leave.' },
+]
+
 export const isStaff = (user) => STAFF_ROLES.includes(user?.role)

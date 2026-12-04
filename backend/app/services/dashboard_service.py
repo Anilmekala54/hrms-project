@@ -7,6 +7,9 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models import Department, Employee
 from app.models.enums import EmploymentStatus
+from app.models.leave import LeaveStatus
+from app.schemas.leave import LeaveRequestOut
+from app.services import attendance_service, leave_service
 
 RECENT_EMPLOYEES_LIMIT = 5
 
@@ -69,6 +72,10 @@ def admin_dashboard(db: Session) -> dict:
             "joined_this_month": joined_this_month,
             "by_status": by_status,
         },
+        "attendance_today": attendance_service.today_counts(db),
+        "pending_leave_count": leave_service.pending_count(db),
+        "pending_leave": [LeaveRequestOut.build(r) for r in
+                          leave_service.list_requests(db, LeaveStatus.PENDING, None)["items"][:4]],
         "departments": [row._asdict() for row in department_rows],
         "recent_employees": [
             {

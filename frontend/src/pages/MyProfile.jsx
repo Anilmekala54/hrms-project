@@ -33,11 +33,11 @@ export default function MyProfile() {
   const { profile } = data
   return (
     <>
-      <PageHeader title="My Profile" subtitle="Job details are managed by HR" />
+      <PageHeader title="My Profile" subtitle="Job details are managed by HR " />
       <div className="space-y-6">
         {notice && <Alert tone="success">{notice}</Alert>}
         <ProfileHeader employee={profile} />
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2 cursor-pointer">
           {editing ? (
             <ContactEditor
               profile={profile}

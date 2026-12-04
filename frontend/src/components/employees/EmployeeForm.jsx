@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import useApi from '../../hooks/useApi'
 import { listDepartments } from '../../services/departmentService'
+import { listDesignations } from '../../services/designationService'
 import { listEmployees } from '../../services/employeeService'
 import { EMPLOYMENT_STATUS, EMPLOYMENT_TYPES, GENDERS, ROLES } from '../../utils/constants'
 import {
@@ -32,6 +33,8 @@ export default function EmployeeForm({ mode, initialValues, employeeId, codeHint
   const bannerRef = useRef(null)
 
   const departments = useApi(listDepartments)
+  // All designations once; the dropdown shows those of the chosen department
+  const designations = useApi(listDesignations)
   // Managers: current employees (not inactive), excluding the person being edited.
   // The API returns up to 100 per page, which is enough for v1.
   const managers = useApi(() => listEmployees({ page_size: 100 }))
@@ -39,6 +42,12 @@ export default function EmployeeForm({ mode, initialValues, employeeId, codeHint
   const departmentOptions = (departments.data ?? [])
     .filter((d) => d.is_active || String(d.id) === values.department_id)
     .map((d) => ({ value: String(d.id), label: d.name }))
+  // Active designations of the selected department (plus the current one when editing,
+  // even if it has since been deactivated, so the form still shows it)
+  const designationOptions = (designations.data ?? [])
+    .filter((d) => String(d.department.id) === values.department_id)
+    .filter((d) => d.is_active || String(d.id) === initialValues.designation_id)
+    .map((d) => ({ value: String(d.id), label: d.level ? `${d.title} (${d.level})` : d.title }))
   const managerOptions = (managers.data?.items ?? [])
     .filter((m) => m.id !== employeeId && (m.employment_status !== 'inactive' || String(m.id) === values.manager_id))
     .map((m) => ({ value: String(m.id), label: `${m.full_name} · ${m.employee_code}` }))
@@ -51,7 +60,12 @@ export default function EmployeeForm({ mode, initialValues, employeeId, codeHint
 
   const set = (field) => (event) => {
     const value = event.target.value
-    setValues((v) => ({ ...v, [field]: value }))
+    setValues((v) => {
+      const next = { ...v, [field]: value }
+      // A designation belongs to one department: clear it when the department changes
+      if (field === 'department_id' && v.department_id !== value) next.designation_id = ''
+      return next
+    })
     if (errors[field]) setErrors(({ [field]: _removed, ...rest }) => rest)
   }
 
@@ -89,8 +103,10 @@ export default function EmployeeForm({ mode, initialValues, employeeId, codeHint
           <Alert title={banner.title}>{banner.items.length > 0 && banner.items.join(', ')}</Alert>
         </div>
       )}
-      {(departments.error || managers.error) && (
-        <Alert title="Some options could not be loaded">{departments.error || managers.error}</Alert>
+      {(departments.error || designations.error || managers.error) && (
+        <Alert title="Some options could not be loaded">
+          {departments.error || designations.error || managers.error}
+        </Alert>
       )}
 
       <FormSection title="Personal information" subtitle="Basic details used on the profile and in the directory.">
@@ -111,7 +127,14 @@ export default function EmployeeForm({ mode, initialValues, employeeId, codeHint
           hint={!departments.loading && departmentOptions.length === 0 ? 'No departments yet. Add one first.' : undefined}
           {...field('department_id')}
         />
-        <TextInput label="Designation" required placeholder="e.g. Software Engineer" maxLength={100} {...field('designation')} />
+        <SelectInput
+          label="Designation" required options={designationOptions}
+          disabled={!values.department_id}
+          placeholder={!values.department_id ? 'Choose a department first' : designations.loading ? 'Loading…' : 'Choose a designation'}
+          hint={values.department_id && !designations.loading && designationOptions.length === 0
+            ? 'No designations in this department yet. Add one on the Designations page.' : undefined}
+          {...field('designation_id')}
+        />
         <SelectInput label="Reporting manager" options={managerOptions} placeholder="No manager" {...field('manager_id')} />
         <TextInput label="Joining date" required type="date" {...field('joining_date')} />
         <SelectInput label="Employment status" options={EMPLOYMENT_STATUS} {...field('employment_status')} />

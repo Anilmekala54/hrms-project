@@ -50,7 +50,10 @@ export function JobDetailsPanel({ employee, subtitle, linkManager = false }) {
         rows={[
           { label: 'Employee ID', value: employee.employee_code },
           { label: 'Department', value: employee.department.name },
-          { label: 'Designation', value: employee.designation },
+          {
+            label: 'Designation',
+            value: employee.designation_level ? `${employee.designation} · ${employee.designation_level}` : employee.designation,
+          },
           {
             label: 'Reporting manager',
             value: manager && (linkManager

@@ -19,10 +19,23 @@ for administrators and employees.
 - **Employees:** add (creates the login account in the same transaction), search, filter,
   paginate, view, edit, deactivate/reactivate, reporting managers. Duplicate IDs and emails are blocked.
 - **Departments:** list with headcounts, add.
+- **Designations:** job titles per department with levels (L1, L2…); add, edit, deactivate.
+  The employee form's designation dropdown shows only the chosen department's titles.
+- **Attendance:** employees check in, take breaks and check out (server time, office time zone);
+  live working clock with breaks excluded; late, early departure, missing check-out and absent
+  worked out from configurable rules. Admin/HR get a daily view (exceptions first, status chips,
+  CSV export) and a monthly summary; employees see their own month.
+- **Leave:** Casual (12), Sick (8) and Paid (18) days a year; apply with a live balance,
+  half days, weekends not counted, cancel while pending. Admin/HR approve or reject (with a note)
+  from Leave Management or the Overview; nobody approves their own leave. Approved leave shows
+  as "On leave" in attendance.
+- **Holidays:** a company calendar everyone can see; Admin/HR add, edit and remove holidays.
+  Public holidays are skipped when counting leave (existing requests are recounted) and nobody
+  is marked absent on them; optional holidays stay working days.
 - **Dashboards:** live company numbers for Admin/HR; a personal dashboard and profile for
   employees, who can update their own phone number and address.
 
-Planned next: attendance (check-in/out, breaks), leave, holidays, reports, settings.
+Planned next: attendance corrections, reports, settings (incl. editing leave allowances and attendance rules).
 
 ## Project layout
 
@@ -54,6 +67,8 @@ copy .env.example .env        # then edit .env: DATABASE_URL and a new JWT_SECRE
 alembic upgrade head          # create the tables
 python -m scripts.create_admin --email admin@yourcompany.com
 python -m scripts.seed_departments   # optional starter departments
+python -m scripts.seed_designations  # optional starter designations
+python -m scripts.seed_holidays      # optional sample holidays (edit to your calendar)
 uvicorn app.main:app --reload
 ```
 

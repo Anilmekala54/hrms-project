@@ -7,6 +7,7 @@ from app.database import Base
 from app.models.mixins import TimestampMixin
 
 if TYPE_CHECKING:
+    from app.models.designation import Designation
     from app.models.employee import Employee
 
 
@@ -21,8 +22,9 @@ class Department(TimestampMixin, Base):
         Boolean, default=True, server_default="1", nullable=False
     )
 
-    # One department -> many employees
+    # One department -> many employees, many designations
     employees: Mapped[list["Employee"]] = relationship(back_populates="department")
+    designations: Mapped[list["Designation"]] = relationship(back_populates="department")
 
     def __repr__(self) -> str:
         return f"<Department id={self.id} name={self.name!r}>"

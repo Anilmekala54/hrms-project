@@ -1,4 +1,7 @@
-import { NavLink } from 'react-router'
+import { useEffect, useState } from 'react'
+import { NavLink, useLocation } from 'react-router'
+import { getPendingLeaveCount } from '../../services/leaveService'
+import { LEAVE_CHANGED } from '../../utils/leave'
 import { useAuth } from '../../context/AuthContext'
 import { isStaff } from '../../utils/constants'
 import Logo from '../common/Logo'
@@ -6,7 +9,9 @@ import { EMPLOYEE_NAV, STAFF_NAV } from './navConfig'
 
 export default function Sidebar({ onNavigate }) {
   const { user } = useAuth()
-  const groups = isStaff(user) ? STAFF_NAV : EMPLOYEE_NAV
+  const staff = isStaff(user)
+  const groups = staff ? STAFF_NAV : EMPLOYEE_NAV
+  const badges = { pendingLeave: usePendingLeaveCount(staff) }
 
   return (
     <div className="flex h-full flex-col">
@@ -23,7 +28,7 @@ export default function Sidebar({ onNavigate }) {
             <ul className="space-y-0.5">
               {group.items.map((item) => (
                 <li key={item.to}>
-                  <NavItem item={item} onNavigate={onNavigate} />
+                  <NavItem item={item} onNavigate={onNavigate} badge={item.badge ? badges[item.badge] : 0} />
                 </li>
               ))}
             </ul>
@@ -34,7 +39,7 @@ export default function Sidebar({ onNavigate }) {
   )
 }
 
-function NavItem({ item, onNavigate }) {
+function NavItem({ item, onNavigate, badge }) {
   const Icon = item.icon
   return (
     <NavLink
@@ -51,6 +56,30 @@ function NavItem({ item, onNavigate }) {
       <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
       <span className="flex-1 truncate">{item.label}</span>
       {item.soon && <span className="text-[11px] text-muted">Soon</span>}
+      {badge > 0 && (
+        <span className="tabular min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-semibold leading-5 text-white"
+          aria-label={`${badge} waiting`}>
+          {badge}
+        </span>
+      )}
     </NavLink>
   )
+}
+
+/** Pending leave requests for the badge; refreshed on navigation and after decisions. */
+function usePendingLeaveCount(enabled) {
+  const [count, setCount] = useState(0)
+  const { pathname } = useLocation()
+  useEffect(() => {
+    if (!enabled) return
+    let current = true
+    const load = () => getPendingLeaveCount().then((n) => current && setCount(n)).catch(() => {})
+    load()
+    window.addEventListener(LEAVE_CHANGED, load)
+    return () => {
+      current = false
+      window.removeEventListener(LEAVE_CHANGED, load)
+    }
+  }, [enabled, pathname])
+  return enabled ? count : 0
 }

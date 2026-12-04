@@ -4,14 +4,21 @@ import { SOON_ROUTES } from './components/layout/navConfig'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import AddEmployee from './pages/AddEmployee'
 import AdminDashboard from './pages/AdminDashboard'
+import Attendance from './pages/Attendance'
 import ChangePassword from './pages/ChangePassword'
 import ComingSoon from './pages/ComingSoon'
 import Departments from './pages/Departments'
+import Designations from './pages/Designations'
 import EditEmployee from './pages/EditEmployee'
 import EmployeeDashboard from './pages/EmployeeDashboard'
 import EmployeeDetails from './pages/EmployeeDetails'
 import EmployeeList from './pages/EmployeeList'
+import ApplyLeave from './pages/ApplyLeave'
+import Holidays from './pages/Holidays'
+import LeaveHistory from './pages/LeaveHistory'
+import LeaveManagement from './pages/LeaveManagement'
 import Login from './pages/Login'
+import MyAttendance from './pages/MyAttendance'
 import MyProfile from './pages/MyProfile'
 import NotFound from './pages/NotFound'
 import ProtectedRoute, { homePathFor } from './routes/ProtectedRoute'
@@ -48,6 +55,9 @@ export default function App() {
                 <Route path="/employees/:id" element={<EmployeeDetails />} />
                 <Route path="/employees/:id/edit" element={<EditEmployee />} />
                 <Route path="/departments" element={<Departments />} />
+                <Route path="/designations" element={<Designations />} />
+                <Route path="/attendance" element={<Attendance />} />
+                <Route path="/leave" element={<LeaveManagement />} />
                 {staffSoon.map((r) => (
                   <Route key={r.to} path={r.to} element={<ComingSoon title={r.label} />} />
                 ))}
@@ -56,6 +66,11 @@ export default function App() {
               {/* The signed-in employee's own pages */}
               <Route path="/me" element={<EmployeeDashboard />} />
               <Route path="/me/profile" element={<MyProfile />} />
+              <Route path="/me/attendance" element={<MyAttendance />} />
+              <Route path="/me/leave/apply" element={<ApplyLeave />} />
+              <Route path="/me/leave/history" element={<LeaveHistory />} />
+              {/* Everyone can see the holiday calendar; only Admin/HR can change it */}
+              <Route path="/holidays" element={<Holidays />} />
               {employeeSoon.map((r) => (
                 <Route key={r.to} path={r.to} element={<ComingSoon title={r.label} />} />
               ))}

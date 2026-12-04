@@ -6,7 +6,7 @@
 /** Starting values for the Add employee form. */
 export const EMPTY_EMPLOYEE = {
   first_name: '', last_name: '', email: '', phone: '', date_of_birth: '', gender: '', address: '',
-  employee_code: '', department_id: '', designation: '', manager_id: '', joining_date: '',
+  employee_code: '', department_id: '', designation_id: '', manager_id: '', joining_date: '',
   employment_status: 'probation', employment_type: 'full_time', role: 'employee',
   login_email: '', temporary_password: '',
 }
@@ -27,7 +27,7 @@ export const FIELD_LABELS = {
   address: 'Address',
   employee_code: 'Employee ID',
   department_id: 'Department',
-  designation: 'Designation',
+  designation_id: 'Designation',
   manager_id: 'Reporting manager',
   joining_date: 'Joining date',
   employment_status: 'Employment status',
@@ -71,7 +71,7 @@ export function validateEmployee(values, { isCreate }) {
   else if (!EMPLOYEE_CODE.test(text('employee_code'))) errors.employee_code = 'Use the format EMP-0000.'
 
   if (!values.department_id) errors.department_id = 'Choose a department.'
-  if (text('designation').length < 2) errors.designation = 'Enter a designation.'
+  if (!values.designation_id) errors.designation_id = 'Choose a designation.'
 
   if (!values.joining_date) {
     errors.joining_date = 'Choose a joining date.'
@@ -124,7 +124,7 @@ export function toEmployeePayload(values, { isCreate }) {
     address: optional(values.address),
     employee_code: values.employee_code.trim().toUpperCase(),
     department_id: Number(values.department_id),
-    designation: values.designation.trim(),
+    designation_id: Number(values.designation_id),
     manager_id: values.manager_id ? Number(values.manager_id) : null,
     joining_date: values.joining_date,
     employment_status: values.employment_status,
@@ -150,7 +150,7 @@ export function toFormValues(employee) {
     address: employee.address ?? '',
     employee_code: employee.employee_code,
     department_id: String(employee.department.id),
-    designation: employee.designation,
+    designation_id: String(employee.designation_id),
     manager_id: employee.manager ? String(employee.manager.id) : '',
     joining_date: employee.joining_date,
     employment_status: employee.employment_status,
