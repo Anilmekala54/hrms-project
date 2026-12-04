@@ -1,0 +1,32 @@
+# systemd service for the HRMS API.
+# Copy to /etc/systemd/system/hrms-api.service, then:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now hrms-api
+# Logs:  sudo journalctl -u hrms-api -f
+
+[Unit]
+Description=HRMS API (FastAPI / uvicorn)
+After=network.target mysql.service
+Wants=mysql.service
+
+[Service]
+User=hrms
+Group=hrms
+WorkingDirectory=/opt/hrms/app/backend
+# Settings are read from /opt/hrms/app/backend/.env by the app itself.
+# Listens on localhost only: Nginx is the only way in from the internet.
+ExecStart=/opt/hrms/app/backend/venv/bin/uvicorn app.main:app \
+    --host 127.0.0.1 --port 8000 \
+    --workers 2 \
+    --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=always
+RestartSec=5
+
+# Hardening: the service can't gain privileges or write outside its folder.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

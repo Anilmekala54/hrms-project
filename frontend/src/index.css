@@ -1,0 +1,47 @@
+@import 'tailwindcss';
+
+/*
+  HRMS design system v1 (from the design PDF).
+  Each --color-* token becomes a Tailwind class: bg-primary, text-muted, border-line ...
+*/
+@theme {
+  --font-sans: 'Inter Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
+
+  --color-primary: #3b54d9;        /* actions */
+  --color-primary-hover: #2f44b8;
+  --color-primary-tint: #eef1fd;   /* selected */
+  --color-page: #f7f8fa;           /* background */
+  --color-surface: #ffffff;        /* panels */
+  --color-line: #e6e8ec;           /* dividers */
+  --color-line-strong: #d0d4db;    /* inputs */
+  --color-ink: #14181f;            /* primary text */
+  --color-ink-secondary: #5b6472;  /* labels */
+  --color-muted: #6b7381;          /* hints */
+
+  --color-success: #187a4f;
+  --color-success-tint: #e7f4ed;
+  --color-warning: #8a5a0b;
+  --color-warning-tint: #fcf1dc;
+  --color-error: #b42e25;
+  --color-error-tint: #fbeae9;
+  --color-info: #245d9e;
+  --color-info-tint: #e6eef8;
+  --color-neutral-tint: #eff1f4;
+
+  --radius-control: 6px;
+  --radius-panel: 10px;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-page font-sans text-sm text-ink;
+    font-feature-settings: 'cv11';
+  }
+  /* Tabular numerals for all figures, so columns of numbers line up */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}

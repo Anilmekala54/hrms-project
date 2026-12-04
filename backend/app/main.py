@@ -1,0 +1,87 @@
+import logging
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+
+from app.core.config import settings
+from app.database import engine
+from app.routes import auth, dashboard, departments, employees, profile
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+logger = logging.getLogger("hrms")
+
+# Swagger UI (/docs) and the OpenAPI schema are turned off in production
+# unless ENABLE_API_DOCS=true, so the full API map is not public.
+docs = settings.docs_enabled
+app = FastAPI(
+    title="HRMS API",
+    description="Human Resource Management System",
+    version="1.0.0",
+    docs_url="/docs" if docs else None,
+    redoc_url="/redoc" if docs else None,
+    openapi_url="/openapi.json" if docs else None,
+)
+
+# Only the frontend URLs listed in CORS_ORIGINS may call the API from a browser.
+# (In production the frontend and API share one domain behind Nginx, so this is
+# a second line of defence.)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=False,  # we use Authorization headers, not cookies
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+
+# All API routes live under /api
+app.include_router(auth.router, prefix="/api")
+app.include_router(departments.router, prefix="/api")
+app.include_router(employees.router, prefix="/api")
+app.include_router(dashboard.router, prefix="/api")
+app.include_router(profile.router, prefix="/api")
+
+
+@app.get("/")
+def home():
+    return {
+        "message": "HRMS Backend is running successfully"
+    }
+
+
+@app.get("/health")
+def health_check():
+    return {
+        "status": "healthy"
+    }
+
+
+@app.get("/health/db")
+def check_database():
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+
+        return {
+            "status": "success",
+            "message": "MySQL database connected successfully"
+        }
+
+    except Exception:
+        # Full details go to the server log only: the raw error can contain
+        # the database host and user name, which must not be public.
+        logger.exception("Database health check failed")
+        return JSONResponse(
+            status_code=503,
+            content={"status": "error", "message": "Database is not reachable"},
+        )
+
+
+logger.info(
+    "HRMS API started (environment=%s, docs=%s)",
+    settings.environment, "on" if docs else "off",
+)
