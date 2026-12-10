@@ -15,7 +15,7 @@ import Panel from '../components/common/Panel'
 import StatStrip from '../components/common/StatStrip'
 import DecisionButtons from '../components/leave/DecisionButtons'
 import { usePageTitle } from '../components/layout/PageTitle'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import useApi from '../hooks/useApi'
 import { getMyToday } from '../services/attendanceService'
 import { getAdminDashboard } from '../services/dashboardService'
@@ -110,7 +110,7 @@ function DashboardBody({ data, onChanged }) {
     <div className="space-y-6">
       <StatStrip stats={statCards} />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
           <Panel title="Employee overview" subtitle="Everyone on record, by employment status">
             <StatusBreakdown byStatus={stats.by_status} total={stats.total_employees} />

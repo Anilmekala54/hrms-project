@@ -3,13 +3,15 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.datastructures import MutableHeaders
 from sqlalchemy import text
 
 from app.core.config import settings
 from app.database import engine
 from app.routes import (
-    attendance, auth, dashboard, departments, designations, employees, holidays, leave, profile,
+    attendance, auth, dashboard, departments, designations, employees, holidays, leave, profile, reports,
 )
+from app.routes import settings as settings_routes  # "settings" is already the app config here
 
 logging.basicConfig(
     level=logging.INFO,
@@ -40,6 +42,31 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
+class NoStoreApiResponses:
+    """Adds "Cache-Control: no-store" to every /api response (unless a route set its own),
+    so browsers, the installed app and any proxy never keep a copy of personal data,
+    attendance, leave or tokens. Plain ASGI middleware, so file downloads stream as before."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope["path"].startswith("/api/"):
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_header(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                if "cache-control" not in headers:
+                    headers["Cache-Control"] = "no-store"
+            await send(message)
+
+        await self.app(scope, receive, send_with_header)
+
+
+app.add_middleware(NoStoreApiResponses)
+
 # All API routes live under /api
 app.include_router(auth.router, prefix="/api")
 app.include_router(departments.router, prefix="/api")
@@ -50,6 +77,8 @@ app.include_router(profile.router, prefix="/api")
 app.include_router(attendance.router, prefix="/api")
 app.include_router(leave.router, prefix="/api")
 app.include_router(holidays.router, prefix="/api")
+app.include_router(reports.router, prefix="/api")
+app.include_router(settings_routes.router, prefix="/api")
 
 
 @app.get("/")

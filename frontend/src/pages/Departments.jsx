@@ -44,7 +44,7 @@ export default function Departments() {
             Every employee belongs to a department, so start here.
           </EmptyState>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-120 text-[13px]">
               <thead className="bg-page">
                 <tr className="border-b border-line">

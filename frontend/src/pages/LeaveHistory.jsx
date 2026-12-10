@@ -56,7 +56,7 @@ export default function LeaveHistory() {
             Requests you make appear here with their status.
           </EmptyState>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-150 text-[13px]">
               <thead className="bg-page">
                 <tr className="border-b border-line">

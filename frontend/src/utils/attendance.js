@@ -88,3 +88,21 @@ export function addMonths(month, n) {
   const d = new Date(y, m - 1 + n, 1)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
+
+/** "YYYY-MM" for today, in the browser's time */
+export function currentMonth() {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+}
+
+/** Extra notes for a day; the same rules as the Remarks column in the Excel export. */
+export function dayRemarks(day) {
+  const notes = []
+  if (day.holiday) notes.push(`Public holiday: ${day.holiday}`)
+  if (day.leave === 'half') notes.push('Approved half-day leave')
+  else if (day.leave) notes.push('Approved leave')
+  if (day.is_late) notes.push('Late arrival')
+  if (day.is_early_departure) notes.push('Left early')
+  if (day.status === 'missing_checkout') notes.push('No check-out recorded')
+  return notes.join('; ')
+}

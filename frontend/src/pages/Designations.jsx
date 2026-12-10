@@ -62,7 +62,7 @@ export default function Designations() {
             Designations are the job titles you choose from when adding an employee.
           </EmptyState>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-140 text-[13px]">
               <thead className="bg-page">
                 <tr className="border-b border-line">

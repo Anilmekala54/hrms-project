@@ -66,7 +66,7 @@ export default function MyAttendance() {
               Days appear here from your joining date.
             </EmptyState>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-140 text-[13px]">
                 <thead className="bg-page">
                   <tr className="border-b border-line">

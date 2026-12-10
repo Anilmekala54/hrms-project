@@ -77,7 +77,7 @@ export default function LeaveManagement() {
             {tab === 'pending' ? 'New leave requests appear here.' : 'Try another tab or department.'}
           </EmptyState>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-200 text-[13px]">
               <thead className="bg-page">
                 <tr className="border-b border-line">

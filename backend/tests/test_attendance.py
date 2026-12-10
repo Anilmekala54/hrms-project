@@ -316,3 +316,60 @@ def test_hr_with_employee_profile_can_check_in(client, create_employee, employee
     hr = create_employee(role="hr")
     clock.set("2026-12-07 09:00")
     assert client.post("/api/attendance/me/check-in", headers=employee_login(hr)).status_code == 200
+
+
+# ------------------------------------------------------------------ one employee's month (Admin/HR)
+
+def test_admin_sees_employee_month_same_as_employee(client, admin_headers, worker, clock):
+    employee, h = worker
+    clock.set("2026-12-07 09:30"); act(client, h, "check-in")              # late
+    clock.set("2026-12-07 18:30"); act(client, h, "check-out")
+    clock.set("2026-12-08 12:00")
+
+    admin_view = client.get(f"/api/attendance/employees/{employee['id']}", headers=admin_headers,
+                            params={"month": "2026-12"})
+    assert admin_view.status_code == 200
+    body = admin_view.json()
+    assert body["month"] == "2026-12"
+    assert body["employee"]["employee_code"] == employee["employee_code"]
+    assert body["employee"]["full_name"] == "Rohan Mehta"
+    assert body["employee"]["employment_status"] == employee["employment_status"]
+
+    # Same days and totals as the employee's own "My Attendance" (no second calculation)
+    own_view = client.get("/api/attendance/me/history", headers=h, params={"month": "2026-12"}).json()
+    assert body["days"] == own_view["days"]
+    assert body["summary"] == own_view["summary"]
+    assert body["summary"]["late"] == 1
+
+
+def test_employee_month_includes_deactivated_employee(client, admin_headers, worker, clock):
+    employee, h = worker
+    clock.set("2026-12-07 09:00"); act(client, h, "check-in")
+    clock.set("2026-12-07 18:00"); act(client, h, "check-out")
+    client.patch(f"/api/employees/{employee['id']}/status", headers=admin_headers,
+                 json={"employment_status": "inactive"})
+    clock.set("2026-12-08 12:00")
+    body = client.get(f"/api/attendance/employees/{employee['id']}", headers=admin_headers,
+                      params={"month": "2026-12"}).json()
+    assert body["employee"]["employment_status"] == "inactive"
+    assert {d["date"]: d["status"] for d in body["days"]}["2026-12-07"] == "present"
+
+
+def test_employee_month_before_joining_is_empty(client, admin_headers, create_employee, clock):
+    e = create_employee(joining_date="2026-12-01")
+    clock.set("2026-12-08 12:00")
+    body = client.get(f"/api/attendance/employees/{e['id']}", headers=admin_headers,
+                      params={"month": "2026-11"}).json()
+    assert body["days"] == [] and body["summary"]["absent"] == 0
+
+
+def test_employee_month_errors_and_permissions(client, admin_headers, worker, clock):
+    employee, h = worker
+    clock.set("2026-12-08 12:00")
+    url = f"/api/attendance/employees/{employee['id']}"
+    assert client.get("/api/attendance/employees/999999", headers=admin_headers).status_code == 404
+    assert client.get(url, headers=admin_headers, params={"month": "2026-13"}).status_code == 422
+    assert client.get(url, headers=admin_headers, params={"month": "december"}).status_code == 422
+    assert client.get(url, headers=h).status_code == 403          # employees can't use the admin view
+    assert client.get(url).status_code == 401                      # sign-in required
+    assert client.get(url, headers=admin_headers).json()["month"] == "2026-12"   # default: this month

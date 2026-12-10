@@ -29,7 +29,7 @@ export default function AppLayout() {
               aria-label="Close menu"
               onClick={() => setMenuOpen(false)}
             />
-            <aside className="absolute inset-y-0 left-0 w-64 max-w-[85vw] border-r border-line bg-surface shadow-xl">
+            <aside className="absolute inset-y-0 left-0 w-64 max-w-[85vw] border-r border-line bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-xl">
               <Sidebar onNavigate={() => setMenuOpen(false)} />
             </aside>
           </div>
@@ -37,7 +37,7 @@ export default function AppLayout() {
 
         <div className="flex min-w-0 flex-1 flex-col lg:pl-60">
           <Header onOpenMenu={() => setMenuOpen(true)} />
-          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-8 sm:py-8">
+          <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-8 sm:pb-[calc(2rem+env(safe-area-inset-bottom))]">
             <Outlet />
           </main>
         </div>

@@ -44,9 +44,15 @@ class CurrentUserResponse(BaseModel):
     employee: EmployeeSummary | None = None
 
 
+def _normalize_email(value: str) -> str:
+    return value.strip().lower()
+
+
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(max_length=72)
+    # Optional for older clients; when sent it must match new_password.
+    confirm_new_password: str | None = Field(default=None, max_length=72)
 
     @field_validator("new_password")
     @classmethod
@@ -59,3 +65,52 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     expires_in: int  # seconds
     user: CurrentUserResponse
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return _normalize_email(value)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(max_length=72)
+    confirm_new_password: str = Field(max_length=72)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        return check_password_rules(value)
+
+
+class EmailChangeRequest(BaseModel):
+    new_email: EmailStr
+    current_password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("new_email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return _normalize_email(value)
+
+
+class EmailChangeRequested(BaseModel):
+    message: str
+    new_email: str
+    expires_in_minutes: int
+
+
+class LinkTokenRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=128)
+
+
+class EmailChangeConfirmed(BaseModel):
+    message: str
+    email: str

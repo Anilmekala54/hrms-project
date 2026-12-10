@@ -259,3 +259,49 @@ def test_dashboard_pending_panel(client, admin_headers, worker, types):
     data = client.get("/api/dashboard/admin", headers=admin_headers).json()
     assert data["pending_leave_count"] == 5
     assert len(data["pending_leave"]) == 4
+
+
+# ------------------------------------------------------------------ one employee, seen by Admin/HR
+
+def test_staff_sees_employee_balances(client, admin_headers, hr_headers, worker, types):
+    e, h = worker
+    a = apply(client, h, types["casual"], "2026-12-14", "2026-12-15").json()
+    apply(client, h, types["paid"], "2026-12-21", "2026-12-21")
+    client.post(f"/api/leave/requests/{a['id']}/approve", headers=admin_headers)
+
+    for headers in (admin_headers, hr_headers):
+        body = client.get(f"/api/leave/employees/{e['id']}/balances", headers=headers).json()
+        assert body == client.get("/api/leave/me/balances", headers=h).json()    # same as the employee's own view
+    rows = {b["leave_type"]["code"]: b for b in body["balances"]}
+    assert (rows["casual"]["used"], rows["casual"]["pending"], rows["casual"]["available"]) == (2, 0, 10)
+    assert (rows["paid"]["used"], rows["paid"]["pending"], rows["paid"]["available"]) == (0, 1, 17)
+
+    other_year = client.get(f"/api/leave/employees/{e['id']}/balances", headers=admin_headers,
+                            params={"year": 2025}).json()
+    assert other_year["year"] == 2025 and all(b["used"] == 0 for b in other_year["balances"])
+
+
+def test_staff_sees_employee_requests(client, admin_headers, worker, types, create_employee, employee_login):
+    e, h = worker
+    first = apply(client, h, types["casual"], "2026-12-14", "2026-12-14").json()
+    second = apply(client, h, types["sick"], "2026-12-21", "2026-12-21", reason="Fever").json()
+    client.post(f"/api/leave/requests/{first['id']}/reject", headers=admin_headers, json={"note": "Busy week"})
+    other = create_employee(first_name="Sneha", last_name="Iyer")
+    apply(client, employee_login(other), types["casual"], "2026-12-16", "2026-12-16")   # not Rohan's
+
+    rows = client.get(f"/api/leave/employees/{e['id']}/requests", headers=admin_headers).json()
+    assert [r["id"] for r in rows] == [second["id"], first["id"]]                       # only Rohan's, newest first
+    assert (rows[0]["reason"], rows[0]["status"], rows[0]["days"]) == ("Fever", "pending", 1)
+    assert (rows[1]["status"], rows[1]["decided_by_name"], rows[1]["decision_note"]) == \
+        ("rejected", "admin@example.com", "Busy week")
+    assert client.get(f"/api/leave/employees/{other['id']}/requests", headers=admin_headers).json()[0]["employee"]["id"] == other["id"]
+
+
+def test_employee_leave_endpoints_errors_and_permissions(client, admin_headers, worker):
+    e, h = worker
+    for path in ("balances", "requests"):
+        assert client.get(f"/api/leave/employees/999999/{path}", headers=admin_headers).status_code == 404
+        assert client.get(f"/api/leave/employees/{e['id']}/{path}", headers=h).status_code == 403   # employees can't
+        assert client.get(f"/api/leave/employees/{e['id']}/{path}").status_code == 401
+    assert client.get(f"/api/leave/employees/{e['id']}/balances", headers=admin_headers,
+                      params={"year": 1999}).status_code == 422

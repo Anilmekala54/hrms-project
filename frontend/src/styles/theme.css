@@ -1,0 +1,43 @@
+/*
+  HRMS color theme. The ONLY place colors are defined.
+  index.css maps these to Tailwind classes (bg-primary, text-muted, border-line ...),
+  so components never contain hex values.
+
+  Contrast notes (WCAG AA = 4.5:1 for normal text):
+  - White on --brand is 4.06:1, too low for 14px text. Buttons, the active
+    sidebar item and links therefore use --brand-dark (5.64:1). --brand is
+    used for decoration: bars, borders, chart series, icons.
+  - --success and --warning are below 4.5:1 as badge text on their soft
+    backgrounds, so badges use the *-text shades (4.53:1 and 4.58:1).
+*/
+:root {
+  /* Brand */
+  --brand: #D94E56;
+  --brand-dark: #B83A43;
+  --brand-darker: #9F2F38;        /* hover on --brand-dark buttons (7.15:1 with white) */
+  --brand-soft: #FFF1F2;
+  --brand-gradient: linear-gradient(90deg, #BD3F47, #D94E56);
+
+  /* Neutrals */
+  --navy: #111827;
+  --navy-2: #162033;
+  --navy-gradient: linear-gradient(145deg, #111A2E, #242C50);   /* login left panel */
+  --ink: #1D2433;                 /* headings */
+  --text: #273142;                /* body text */
+  --muted: #667085;               /* labels, secondary text (4.97:1 on white) */
+  --line: #E7EAF0;                /* dividers, card borders */
+  --line-strong: #C9CED8;         /* input borders, so fields stay visible on white */
+  --soft: #F7F8FB;                /* page background, table header */
+  --white: #FFFFFF;
+
+  /* Status: solid color + soft background + readable text shade */
+  --success: #16A34A;  --success-soft: #E8F7EE;  --success-text: #15803D;
+  --warning: #D97706;  --warning-soft: #FEF3E2;  --warning-text: #B45309;
+  --info:    #2563EB;  --info-soft:    #E8F0FE;  --info-text:    #2563EB;
+  --danger:  #B83A43;  --danger-soft:  #FFF1F2;  --danger-text:  #B83A43;
+
+  /* Shape */
+  --radius: 10px;
+  --shadow: 0 1px 3px rgba(17, 24, 39, 0.08);
+  --focus-ring: 0 0 0 3px rgba(217, 78, 86, 0.15);
+}

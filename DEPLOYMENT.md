@@ -137,6 +137,9 @@ JWT_SECRET_KEY=<the long random value you just generated: NOT the one from your 
 BCRYPT_ROUNDS=12
 CORS_ORIGINS=https://hrms.example.com
 SQL_ECHO=false
+FRONTEND_URL=https://hrms.example.com
+# Email for Admin password recovery: see ACCOUNT_SECURITY.md, section 2
+SMTP_ENABLED=false
 ```
 
 `ENVIRONMENT=production` makes the API **refuse to start** if something is unsafe
@@ -199,7 +202,39 @@ Open `http://hrms.example.com`. You should see the Sign in page.
 
 What this config does: serves the app, forwards `/api` to FastAPI, limits login
 attempts to 5 per minute per IP (429 after that), sets security headers
-(no framing, strict content policy), caches built assets for a year and never caches `index.html`.
+(no framing, strict content policy), caches built assets for a year and never caches
+`index.html`, `sw.js` or `manifest.webmanifest` (so the installed app updates after a deploy).
+
+## 9b. The installable app (PWA)
+
+The HRMS can be installed on phones and PCs like an app. Nothing extra needs to be
+installed on the server, but:
+
+- **HTTPS is required.** Phones only offer "Install" on `https://` sites, so finish step 10.
+  (The only exception is `http://localhost` / `http://127.0.0.1` on the same PC, for testing.)
+- The domain is not built into the app: the same build works on any domain.
+- The service worker (`/sw.js`) stores **only the app's own files** (HTML, JavaScript,
+  CSS, icons). It never stores `/api` answers, so attendance, leave and employee
+  data always come from the server. API answers are also sent with `Cache-Control: no-store`.
+- With no internet the app opens, shows an "offline" message, and disables Check in /
+  Check out and other actions. Nothing is saved offline and sent later.
+- After a deploy, open users see "A new version of HRMS is available" with **Refresh**
+  and **Later** buttons. The page is never reloaded on its own.
+
+Check after going live (on a PC, in Chrome or Edge): open the site, press **F12** →
+**Application** → **Manifest** (no errors shown) and **Service workers** (`sw.js` is
+"activated and running").
+
+**How users install it**
+
+| Device | Steps |
+|---|---|
+| Android (Chrome) | Open the site → menu **⋮** → **Install app** (or **Add to Home screen**). Signed-in users also see **Install HRMS app** in the account menu. |
+| iPhone / iPad (Safari) | Open the site in **Safari** → **Share** button → **Add to Home Screen** → **Add**. The app shows these steps when the user taps **Install HRMS app**. |
+| Windows / Mac (Chrome or Edge) | Install icon at the right end of the address bar, or **Install HRMS app** in the account menu. |
+
+To remove it: long-press the icon → Uninstall / Remove App (phones), or the app's
+**⋯** menu → Uninstall (PC). Signing out of the app does not uninstall it.
 
 ## 10. Turn on HTTPS
 
@@ -287,6 +322,9 @@ Run the automated tests on your PC (`pytest` in `backend`) before every update.
 - [ ] A backup was made **and a restore was tested**; backups are copied off the server
 - [ ] The manual checklist in `TESTING.md` passes against the live site
 - [ ] Your admin password is strong and not shared
+- [ ] SMTP is set up and **Forgot password?** delivers an email (ACCOUNT_SECURITY.md, section 2)
+- [ ] `FRONTEND_URL` is the real `https://` address
+- [ ] The app installs on one real Android phone and one real iPhone, and Check in works from the installed app (section 9b)
 
 ---
 
@@ -324,6 +362,8 @@ deploy scripts even though you edit them on Windows.
 | API won't start: "Field required" | A required value (`DATABASE_URL`, `JWT_SECRET_KEY`) is missing in `.env` |
 | `/health/db` says "Database is not reachable" | Wrong DB password or MySQL stopped; the exact reason is in `journalctl -u hrms-api` |
 | Pages other than `/` show Nginx 404 after refresh | The `try_files ... /index.html` line is missing from the Nginx config |
+| Phone shows no "Install" option | The site must be opened over `https://`; on iPhone it must be opened in Safari |
+| Users still see the old version after a deploy | They tap **Refresh** on the "new version" message, or close and reopen the app; check that `sw.js` is not cached (section 9) |
 | Sign in returns **429** | Too many login attempts from one IP; wait a minute |
 | Everyone was signed out | `JWT_SECRET_KEY` changed, or tokens simply expired (60 min) |
 | Certificate errors | `sudo certbot renew --dry-run`; check DNS still points at the server |

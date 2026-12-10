@@ -1,6 +1,8 @@
-import { ChevronLeft, ChevronRight, Clock, Download } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock, Download, FileSpreadsheet } from 'lucide-react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import AttendanceBadge from '../components/attendance/AttendanceBadge'
+import Alert from '../components/common/Alert'
 import Button from '../components/common/Button'
 import EmptyState from '../components/common/EmptyState'
 import FullPageSpinner from '../components/common/FullPageSpinner'
@@ -10,7 +12,7 @@ import Spinner from '../components/common/Spinner'
 import Tabs from '../components/common/Tabs'
 import { usePageTitle } from '../components/layout/PageTitle'
 import useApi from '../hooks/useApi'
-import { getDailyAttendance, getMonthlyAttendance } from '../services/attendanceService'
+import { exportMonthlyExcel, getDailyAttendance, getMonthlyAttendance } from '../services/attendanceService'
 import { listDepartments } from '../services/departmentService'
 import {
   ATTENDANCE_STATUS,
@@ -22,6 +24,7 @@ import {
   monthName,
 } from '../utils/attendance'
 import { downloadCsv } from '../utils/csv'
+import { parseApiError } from '../utils/errors'
 
 const TABS = [{ value: 'daily', label: 'Daily' }, { value: 'monthly', label: 'Monthly' }]
 // Chips always shown on the daily view (as in the design); others appear when someone has that status
@@ -47,7 +50,14 @@ export default function Attendance() {
   const departmentId = params.get('department_id') || ''
   const statusFilter = params.get('status') || ''
 
+  // Excel export (Monthly tab): loading flag + one success or error message
+  const [exporting, setExporting] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [exportError, setExportError] = useState('')
+
   const update = (changes) => {
+    setNotice('')
+    setExportError('')
     const next = new URLSearchParams(params)
     Object.entries(changes).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)))
     setParams(next, { replace: true })
@@ -63,15 +73,34 @@ export default function Attendance() {
   // Ignore a response from the other tab while the new one loads
   const data = report.data && (tab === 'daily') === ('rows' in report.data && 'counts' in report.data) ? report.data : null
 
-  const exportCsv = () => (tab === 'daily' ? exportDaily(data, statusFilter) : exportMonthly(data))
+  const exportCsv = () => exportDaily(data, statusFilter)
+
+  // Downloads the month shown on screen, for the department chosen in the dropdown
+  const exportExcel = async () => {
+    setExporting(true)
+    setNotice('')
+    setExportError('')
+    try {
+      const filename = await exportMonthlyExcel({ month: data.start.slice(0, 7), department_id: departmentId })
+      setNotice(`Downloaded ${filename}. Check your Downloads folder.`)
+    } catch (error) {
+      setExportError(parseApiError(error, 'Could not create the Excel file. Please try again.').message)
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <>
       <PageHeader
         title="Attendance"
         subtitle="Spot problems quickly: exceptions are listed first"
-        actions={<Button icon={Download} onClick={exportCsv} disabled={!data}>Export</Button>}
+        actions={tab === 'daily'
+          ? <Button icon={Download} onClick={exportCsv} disabled={!data}>Export</Button>
+          : <Button icon={FileSpreadsheet} onClick={exportExcel} loading={exporting} disabled={!data}>Export Excel</Button>}
       />
+      {notice && <Alert tone="success" className="mb-4">{notice}</Alert>}
+      {exportError && <Alert className="mb-4">{exportError}</Alert>}
       <Tabs tabs={TABS} value={tab} onChange={(value) => update({ tab: value === 'daily' ? '' : value, status: '' })} />
 
       {!data ? (
@@ -145,7 +174,7 @@ function DailyView({ data, loading, statusFilter, update, filter }) {
           </EmptyState>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-150 text-[13px]">
                 <thead className="bg-page">
                   <tr className="border-b border-line">
@@ -233,7 +262,7 @@ function MonthlyView({ data, loading, update, filter }) {
         {data.rows.length === 0 ? (
           <EmptyState icon={Clock} title="No employees to show" />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-150 text-[13px]">
               <thead className="bg-page">
                 <tr className="border-b border-line">
@@ -271,7 +300,7 @@ function MonthlyView({ data, loading, update, filter }) {
 
 const hours = (minutes) => (minutes == null ? '—' : `${(minutes / 60).toFixed(1)}h`)
 
-// ---------------------------------------------------------------- export (CSV, opens in Excel)
+// ---------------------------------------------------------------- daily export (CSV, opens in Excel)
 
 function exportDaily(data, statusFilter) {
   const rows = statusFilter ? data.rows.filter((r) => r.status === statusFilter) : data.rows
@@ -280,14 +309,5 @@ function exportDaily(data, statusFilter) {
     ['Employee ID', 'Employee', 'Department', 'Designation', 'Check-in', 'Check-out', 'Worked', 'Break', 'Status'],
     rows.map((r) => [r.employee_code, r.full_name, r.department, r.designation, clockTime(r.check_in_at),
       clockTime(r.check_out_at), duration(r.worked_minutes), duration(r.break_minutes), ATTENDANCE_STATUS[r.status].label]),
-  )
-}
-
-function exportMonthly(data) {
-  downloadCsv(
-    `attendance-${data.start.slice(0, 7)}.csv`,
-    ['Employee ID', 'Employee', 'Department', 'Present', 'Late', 'Absent', 'Early departure', 'Missing check-out', 'Leave', 'Avg hours'],
-    data.rows.map((r) => [r.employee_code, r.full_name, r.department, r.present, r.late, r.absent, r.early_departure,
-      r.missing_checkout, r.leave, hours(r.avg_worked_minutes)]),
   )
 }

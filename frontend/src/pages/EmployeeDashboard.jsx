@@ -34,7 +34,7 @@ export default function EmployeeDashboard() {
       <div className="space-y-8">
         <CheckInCard day={today.data} onChange={onChange} />
 
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <div className="space-y-8">
             <ThisWeek days={days} today={date} />
             <RecentAttendance days={days} today={date} />

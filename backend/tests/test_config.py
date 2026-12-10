@@ -48,3 +48,12 @@ def test_health_endpoints(client):
     response = client.get("/health/db")
     assert response.status_code == 200
     assert response.json()["status"] == "success"
+
+
+def test_api_responses_are_never_cached(client, admin_headers):
+    """The installed app (PWA) and browsers must not keep copies of API data."""
+    for response in (client.get("/api/auth/me", headers=admin_headers),
+                     client.get("/api/auth/me"),                                   # errors too
+                     client.post("/api/auth/login", json={"email": "admin@example.com", "password": "x"})):
+        assert response.headers["cache-control"] == "no-store"
+    assert "no-store" not in client.get("/health").headers.get("cache-control", "")

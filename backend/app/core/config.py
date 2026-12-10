@@ -7,7 +7,7 @@ at startup with a clear error instead of failing later at runtime.
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/.env, found by path so it works no matter which folder you run from
@@ -47,7 +47,52 @@ class Settings(BaseSettings):
     # --- CORS: frontend URLs allowed to call the API, comma-separated ---
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # --- Email (SMTP): password reset links, email verification, security notices ---
+    # Off by default: recovery-by-email endpoints answer 503 until this is set up.
+    smtp_enabled: bool = False
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from_email: str = ""
+    smtp_from_name: str = "Dotsoft HRMS"
+    smtp_use_tls: bool = True      # STARTTLS (usually port 587)
+    smtp_use_ssl: bool = False     # implicit TLS (usually port 465)
+    smtp_timeout_seconds: int = Field(default=15, ge=1, le=120)
+
+    # Public address of the website. Links in emails are built from this,
+    # never from request headers (which an attacker could fake).
+    frontend_url: str = "http://127.0.0.1:5173"   # matches vite.config.js (host 127.0.0.1)
+    company_name: str = "Dotsoft Solutions"     # shown in emails
+
+    # --- Account recovery ---
+    password_reset_expire_minutes: int = Field(default=15, ge=5, le=60)
+    email_verification_expire_minutes: int = Field(default=15, ge=5, le=60)
+    # Stored in MySQL, so the limits are shared by every API worker.
+    rate_limit_enabled: bool = True
+
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
+
+    @field_validator("frontend_url")
+    @classmethod
+    def check_frontend_url(cls, value: str) -> str:
+        value = value.strip().rstrip("/")
+        if not value.startswith(("http://", "https://")) or "?" in value or "#" in value:
+            raise ValueError("FRONTEND_URL must be like https://hrms.yourcompany.com (no ?query or #fragment)")
+        return value
+
+    @model_validator(mode="after")
+    def smtp_settings_complete(self):
+        if self.smtp_enabled:
+            missing = [name for name, value in (("SMTP_HOST", self.smtp_host), ("SMTP_FROM_EMAIL", self.smtp_from_email))
+                       if not value.strip()]
+            if missing:
+                raise ValueError(f"SMTP_ENABLED=true needs {', '.join(missing)}")
+            if self.smtp_use_tls and self.smtp_use_ssl:
+                raise ValueError("Use SMTP_USE_TLS (STARTTLS, port 587) or SMTP_USE_SSL (port 465), not both")
+            if self.smtp_username and not self.smtp_password.get_secret_value():
+                raise ValueError("SMTP_USERNAME is set but SMTP_PASSWORD is empty")
+        return self
 
     @field_validator("jwt_secret_key")
     @classmethod
@@ -99,6 +144,13 @@ class Settings(BaseSettings):
                 raise ValueError("CORS_ORIGINS must list your real domain (no localhost) in production")
             if self.sql_echo:
                 raise ValueError("SQL_ECHO must be false in production (it would log personal data)")
+            if self.smtp_enabled:
+                if not self.frontend_url.startswith("https://") or "localhost" in self.frontend_url \
+                        or "127.0.0.1" in self.frontend_url:
+                    raise ValueError("FRONTEND_URL must be your real https:// address in production "
+                                     "(links in emails are built from it)")
+                if not (self.smtp_use_tls or self.smtp_use_ssl):
+                    raise ValueError("Email must be encrypted in production: set SMTP_USE_TLS or SMTP_USE_SSL")
         return self
 
     @property

@@ -81,6 +81,19 @@ class PersonInfo(BaseModel):
     designation: str
 
 
+class EmployeeAttendanceInfo(PersonInfo):
+    """Who the month belongs to (for the Admin/HR view)."""
+    employment_status: str      # e.g. "active" or "inactive" (deactivated people stay visible)
+    joining_date: date
+
+
+class EmployeeMonthAttendance(MyAttendanceHistory):
+    """One employee's month for Admin/HR: the same days and summary the employee
+    sees in "My Attendance", plus who they are."""
+    month: str                  # "YYYY-MM"
+    employee: EmployeeAttendanceInfo
+
+
 class DailyRow(PersonInfo, DayRow):
     pass
 

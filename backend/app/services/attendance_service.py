@@ -13,16 +13,18 @@ from __future__ import annotations
 import calendar
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
-from functools import lru_cache
+import logging
+from time import monotonic
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import WEEKDAYS, settings
-from app.models import Attendance, AttendanceBreak, Employee, Holiday, HolidayType, LeaveRequest, LeaveStatus
+from app.database import SessionLocal
+from app.models import Attendance, AttendanceBreak, CompanySettings, Employee, Holiday, HolidayType, LeaveRequest, LeaveStatus
 from app.models.enums import EmploymentStatus
 
 # ------------------------------------------------------------------ statuses
@@ -76,16 +78,65 @@ class Rules:
         }
 
 
-@lru_cache
-def get_rules() -> Rules:
+log = logging.getLogger("hrms")
+
+# Rules are read from the company_settings row (Settings page) and kept for a short
+# time, so every request doesn't hit the database. With several API workers, a saved
+# change reaches the other workers within this many seconds; the worker that saved it
+# calls reset_rules_cache() and uses it at once.
+RULES_CACHE_SECONDS = 30
+_rules_cache: tuple[float, Rules] | None = None
+
+
+def _off_days(text: str) -> frozenset[int]:
+    return frozenset(WEEKDAYS.index(d) for d in text.split(",") if d)
+
+
+def rules_from(row: CompanySettings | None) -> Rules:
+    """Rules from the settings row, or from the .env values when there is no row yet.
+    The time zone always comes from .env."""
+    tz = ZoneInfo(settings.attendance_timezone)
+    if row is None:
+        return Rules(
+            tz=tz,
+            start=time.fromisoformat(settings.work_day_start),
+            end=time.fromisoformat(settings.work_day_end),
+            grace_minutes=settings.late_grace_minutes,
+            min_work_minutes=round(settings.min_work_hours * 60),
+            off_days=_off_days(settings.weekly_off_days),
+        )
     return Rules(
-        tz=ZoneInfo(settings.attendance_timezone),
-        start=time.fromisoformat(settings.work_day_start),
-        end=time.fromisoformat(settings.work_day_end),
-        grace_minutes=settings.late_grace_minutes,
-        min_work_minutes=round(settings.min_work_hours * 60),
-        off_days=frozenset(WEEKDAYS.index(d) for d in settings.weekly_off_days.split(",") if d),
+        tz=tz,
+        start=row.work_day_start,
+        end=row.work_day_end,
+        grace_minutes=row.late_grace_minutes,
+        min_work_minutes=round(float(row.min_work_hours) * 60),
+        off_days=_off_days(row.weekly_off_days),
     )
+
+
+def _load_rules() -> Rules:
+    try:
+        with SessionLocal() as session:
+            row = session.scalar(select(CompanySettings).order_by(CompanySettings.id).limit(1))
+            return rules_from(row)
+    except SQLAlchemyError:
+        # e.g. the migration hasn't been run yet: keep working with the .env values
+        log.warning("Could not read company_settings; using the .env attendance rules")
+        return rules_from(None)
+
+
+def get_rules() -> Rules:
+    global _rules_cache
+    if _rules_cache is None or monotonic() - _rules_cache[0] > RULES_CACHE_SECONDS:
+        _rules_cache = (monotonic(), _load_rules())
+    return _rules_cache[1]
+
+
+def reset_rules_cache() -> None:
+    """Forget the cached rules (after Admin saves new settings, and between tests)."""
+    global _rules_cache
+    _rules_cache = None
 
 
 def now_utc() -> datetime:
@@ -344,6 +395,19 @@ def public_holidays(db: Session, start: date, end: date) -> dict[date, str]:
     )).all())
 
 
+def working_days(start: date, end: date, holidays: dict[date, str] | set[date]) -> int:
+    """Working days from start to end (inclusive), never counting future days:
+    weekly off days and public holidays are skipped."""
+    end = min(end, local_today())
+    if end < start:
+        return 0
+    rules = get_rules()
+    return sum(
+        1 for i in range((end - start).days + 1)
+        if rules.is_working_day(start + timedelta(days=i)) and (start + timedelta(days=i)) not in holidays
+    )
+
+
 def approved_leave(db: Session, employee_ids: list[int], start: date, end: date) -> dict[tuple[int, date], str]:
     """{(employee_id, day): "full" | "half"} for approved leave overlapping the range."""
     if not employee_ids:
@@ -362,7 +426,7 @@ def approved_leave(db: Session, employee_ids: list[int], start: date, end: date)
     return result
 
 
-def _summary(rows: list[dict]) -> dict:
+def summarize_days(rows: list[dict]) -> dict:
     """Counts for a list of day rows (one person's month, or a team's day)."""
     count = lambda *states: sum(1 for r in rows if r["status"] in states)  # noqa: E731
     attended = [r for r in rows if r["check_in_at"] is not None]
@@ -398,7 +462,26 @@ def my_history(db: Session, employee: Employee, start: date, end: date) -> dict:
             rows.append(row)
         day += timedelta(days=1)
     rows.reverse()
-    return {"start": start, "end": end, "timezone": get_rules().tz.key, "summary": _summary(rows), "days": rows}
+    return {"start": start, "end": end, "timezone": get_rules().tz.key, "summary": summarize_days(rows), "days": rows}
+
+
+def employee_month(db: Session, employee: Employee, start: date, end: date) -> dict:
+    """One employee's attendance for a month, for Admin/HR.
+
+    No new calculations: it reuses my_history, so the days and totals are exactly
+    what the employee sees in "My Attendance". Works for deactivated employees too,
+    so their history stays available.
+    """
+    history = my_history(db, employee, start, end)
+    return {
+        **history,
+        "month": start.strftime("%Y-%m"),
+        "employee": {
+            **person_info(employee),
+            "employment_status": employee.employment_status.value,
+            "joining_date": employee.joining_date,
+        },
+    }
 
 
 def _current_employees(db: Session, on_or_before: date, department_id: int | None):
@@ -413,7 +496,7 @@ def _current_employees(db: Session, on_or_before: date, department_id: int | Non
     return db.scalars(query).unique().all()
 
 
-def _person(e: Employee) -> dict:
+def person_info(e: Employee) -> dict:
     return {
         "employee_id": e.id, "employee_code": e.employee_code, "full_name": e.full_name,
         "department": e.department.name, "designation": e.designation,
@@ -435,7 +518,7 @@ def daily_report(db: Session, day: date, department_id: int | None) -> dict:
     rows = []
     for e in employees:
         row = day_row(records.get((e.id, day)), day, today, now, now_local, leaves.get((e.id, day)), holiday)
-        rows.append({**_person(e), **row})
+        rows.append({**person_info(e), **row})
     rows.sort(key=lambda r: (SORT_ORDER.index(r["status"]), r["full_name"]))
 
     counts = {state: 0 for state in SORT_ORDER}
@@ -453,8 +536,9 @@ def daily_report(db: Session, day: date, department_id: int | None) -> dict:
     }
 
 
-def monthly_report(db: Session, start: date, end: date, department_id: int | None) -> dict:
-    """Per-employee totals for a month."""
+def monthly_days(db: Session, start: date, end: date, department_id: int | None) -> list[tuple[Employee, list[dict]]]:
+    """Every employee in the monthly report with their day rows (oldest first).
+    Used by the Monthly report and the all-employees Excel export, so both show the same days."""
     now, today = now_utc(), local_today()
     now_local = to_local(now)
     employees = _current_employees(db, end, department_id)
@@ -462,7 +546,7 @@ def monthly_report(db: Session, start: date, end: date, department_id: int | Non
     leaves = approved_leave(db, [e.id for e in employees], start, end)
     holidays = public_holidays(db, start, end)
 
-    rows = []
+    result = []
     for e in employees:
         days = []
         day = max(start, e.joining_date)
@@ -472,14 +556,15 @@ def monthly_report(db: Session, start: date, end: date, department_id: int | Non
             if row and row["status"] != WEEKLY_OFF:
                 days.append(row)
             day += timedelta(days=1)
-        rows.append({**_person(e), **_summary(days)})
+        result.append((e, days))
+    return result
 
-    working_days = sum(
-        1 for i in range((min(end, today) - start).days + 1)
-        if get_rules().is_working_day(start + timedelta(days=i)) and (start + timedelta(days=i)) not in holidays
-    ) if start <= today else 0
-    return {"start": start, "end": end, "current_month": today.strftime("%Y-%m"),
-            "working_days_so_far": working_days, "rows": rows}
+
+def monthly_report(db: Session, start: date, end: date, department_id: int | None) -> dict:
+    """Per-employee totals for a month."""
+    rows = [{**person_info(e), **summarize_days(days)} for e, days in monthly_days(db, start, end, department_id)]
+    return {"start": start, "end": end, "current_month": local_today().strftime("%Y-%m"),
+            "working_days_so_far": working_days(start, end, public_holidays(db, start, end)), "rows": rows}
 
 
 def today_counts(db: Session) -> dict:

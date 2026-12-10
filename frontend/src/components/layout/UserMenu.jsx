@@ -1,9 +1,27 @@
-import { KeyRound, LogOut } from 'lucide-react'
+import { Download, KeyRound, LogOut, Mail, ShieldCheck, User } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { useAuth } from '../../context/AuthContext'
-import { ROLE_LABELS } from '../../utils/constants'
+import { useAuth } from '../../context/useAuth'
+import { ROLE_LABELS, ROLES } from '../../utils/constants'
+import { requestInstall, useInstallState } from '../../pwa/installPrompt'
 import Avatar from '../common/Avatar'
+
+const itemClass = 'flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink hover:bg-page'
+
+/** Menu links. Admins manage their own sign-in details on Account security;
+ *  HR and employees keep the existing Change password page. */
+function menuLinks(user) {
+  const profile = user?.employee ? [{ to: '/me/profile', label: 'My profile', icon: User }] : []
+  if (user?.role !== ROLES.ADMIN) {
+    return [...profile, { to: '/change-password', label: 'Change password', icon: KeyRound }]
+  }
+  return [
+    ...profile,
+    { to: '/account/security', label: 'Account security', icon: ShieldCheck },
+    { to: '/account/security?tab=email', label: 'Change email', icon: Mail },
+    { to: '/account/security?tab=password', label: 'Change password', icon: KeyRound },
+  ]
+}
 
 function displayName(user) {
   const employee = user?.employee
@@ -16,6 +34,7 @@ export default function UserMenu() {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   const name = displayName(user)
+  const install = useInstallState()
 
   // Close when clicking elsewhere or pressing Escape
   useEffect(() => {
@@ -55,21 +74,20 @@ export default function UserMenu() {
             <p className="truncate text-[13px] text-ink-secondary">{user?.email}</p>
             <p className="mt-1 text-xs text-muted">{ROLE_LABELS[user?.role]}</p>
           </div>
-          <Link
-            to="/change-password"
-            role="menuitem"
-            onClick={() => setOpen(false)}
-            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink hover:bg-page"
-          >
-            <KeyRound size={16} aria-hidden="true" />
-            Change password
-          </Link>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={handleLogout}
-            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink hover:bg-page"
-          >
+          {menuLinks(user).map(({ to, label, icon: Icon }) => (
+            <Link key={to} to={to} role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
+              <Icon size={16} aria-hidden="true" />
+              {label}
+            </Link>
+          ))}
+          {install.available && (
+            <button type="button" role="menuitem" className={itemClass}
+              onClick={() => { setOpen(false); requestInstall() }}>
+              <Download size={16} aria-hidden="true" />
+              Install HRMS app
+            </button>
+          )}
+          <button type="button" role="menuitem" onClick={handleLogout} className={`${itemClass} border-t border-line`}>
             <LogOut size={16} aria-hidden="true" />
             Log out
           </button>

@@ -1,8 +1,19 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { setUnauthorizedHandler, tokenStorage } from '../services/api'
 import * as authService from '../services/authService'
+import { AuthContext } from './useAuth'
 
-const AuthContext = createContext(null)
+/**
+ * The service worker only caches the app's own files ("workbox-precache-..."),
+ * never API data. As a safety net, sign-out removes any other cache in case one
+ * ever appears (e.g. from a future change), so no data outlives the session.
+ */
+function clearDataCaches() {
+  if (!('caches' in window)) return
+  caches.keys()
+    .then((names) => Promise.all(names.filter((n) => !n.startsWith('workbox-precache')).map((n) => caches.delete(n))))
+    .catch(() => {})
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -12,6 +23,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(() => {
     tokenStorage.clear()
     setUser(null)
+    clearDataCaches()
   }, [])
 
   // Any 401 from the API (expired token, deactivated account) signs the user out.
@@ -57,11 +69,4 @@ export function AuthProvider({ children }) {
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
-
-
-export function useAuth() {
-  const context = useContext(AuthContext)
-  if (!context) throw new Error('useAuth must be used inside <AuthProvider>')
-  return context
 }

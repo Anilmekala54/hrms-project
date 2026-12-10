@@ -1,44 +1,58 @@
 @import 'tailwindcss';
+@import './styles/theme.css';
 
 /*
-  HRMS design system v1 (from the design PDF).
-  Each --color-* token becomes a Tailwind class: bg-primary, text-muted, border-line ...
+  Tailwind tokens. Each --color-* token becomes a class: bg-primary, text-muted, border-line ...
+  All values come from styles/theme.css; no hex values here.
 */
 @theme {
   --font-sans: 'Inter Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
 
-  --color-primary: #3b54d9;        /* actions */
-  --color-primary-hover: #2f44b8;
-  --color-primary-tint: #eef1fd;   /* selected */
-  --color-page: #f7f8fa;           /* background */
-  --color-surface: #ffffff;        /* panels */
-  --color-line: #e6e8ec;           /* dividers */
-  --color-line-strong: #d0d4db;    /* inputs */
-  --color-ink: #14181f;            /* primary text */
-  --color-ink-secondary: #5b6472;  /* labels */
-  --color-muted: #6b7381;          /* hints */
+  --color-primary: var(--brand-dark);        /* buttons, links, active item (white text needs 4.5:1) */
+  --color-primary-hover: var(--brand-darker);
+  --color-primary-tint: var(--brand-soft);   /* selected / hover backgrounds */
+  --color-brand: var(--brand);               /* decoration: bars, borders, chart series */
+  --color-page: var(--soft);                 /* page background */
+  --color-surface: var(--white);             /* cards, panels, modals */
+  --color-line: var(--line);                 /* dividers, card borders */
+  --color-line-strong: var(--line-strong);   /* input borders */
+  --color-ink: var(--ink);                   /* headings, strong text */
+  --color-ink-secondary: var(--muted);       /* labels */
+  --color-muted: var(--muted);               /* hints */
+  --color-navy: var(--navy);
+  --color-navy-2: var(--navy-2);
 
-  --color-success: #187a4f;
-  --color-success-tint: #e7f4ed;
-  --color-warning: #8a5a0b;
-  --color-warning-tint: #fcf1dc;
-  --color-error: #b42e25;
-  --color-error-tint: #fbeae9;
-  --color-info: #245d9e;
-  --color-info-tint: #e6eef8;
-  --color-neutral-tint: #eff1f4;
+  --color-success: var(--success-text);
+  --color-success-tint: var(--success-soft);
+  --color-warning: var(--warning-text);
+  --color-warning-tint: var(--warning-soft);
+  --color-error: var(--danger-text);
+  --color-error-tint: var(--danger-soft);
+  --color-info: var(--info-text);
+  --color-info-tint: var(--info-soft);
+  --color-neutral-tint: var(--line);         /* neutral badges, empty progress tracks */
 
   --radius-control: 6px;
-  --radius-panel: 10px;
+  --radius-panel: var(--radius);
+  --shadow-card: var(--shadow);              /* class: shadow-card */
 }
 
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
+    /* no grey flash when tapping links on phones */
+    -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-page font-sans text-sm text-ink;
+    @apply bg-page font-sans text-sm;
+    color: var(--text);
     font-feature-settings: 'cv11';
+    /* iPhone in landscape: keep content clear of the notch */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  h1, h2, h3, h4 {
+    color: var(--ink);
   }
   /* Tabular numerals for all figures, so columns of numbers line up */
   .tabular {

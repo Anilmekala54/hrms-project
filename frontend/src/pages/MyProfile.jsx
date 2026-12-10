@@ -37,7 +37,7 @@ export default function MyProfile() {
       <div className="space-y-6">
         {notice && <Alert tone="success">{notice}</Alert>}
         <ProfileHeader employee={profile} />
-        <div className="grid gap-6 lg:grid-cols-2 cursor-pointer">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 cursor-pointer">
           {editing ? (
             <ContactEditor
               profile={profile}

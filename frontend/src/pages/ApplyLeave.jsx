@@ -103,13 +103,13 @@ export default function ApplyLeave() {
   return (
     <>
       <PageHeader title="Apply for Leave" subtitle="See your balance before you submit" />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <form onSubmit={submit} noValidate className="rounded-panel border border-line bg-surface p-5 sm:p-6">
           {formError && <Alert className="mb-5">{formError}</Alert>}
           <div className="space-y-5">
             <SelectInput label="Leave type" value={typeId} onChange={set('leave_type_id')} error={errors.leave_type_id}
               options={types.map((b) => ({ value: String(b.leave_type.id), label: b.leave_type.name }))} />
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <TextInput label="Start date" required type="date" value={values.start_date} onChange={set('start_date')}
                 error={errors.start_date} />
               <TextInput label="End date" required type="date" value={endDate} onChange={set('end_date')}

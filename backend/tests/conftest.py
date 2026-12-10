@@ -30,6 +30,11 @@ if not (_test_url.database or "").endswith("_test"):
 os.environ["DATABASE_URL"] = _test_url.render_as_string(hide_password=False)
 os.environ["BCRYPT_ROUNDS"] = "4"  # fast hashing for tests only
 os.environ["SQL_ECHO"] = "false"
+# Never send real email from tests, whatever backend/.env says. Tests that need
+# email use the `outbox` fixture (test_account_security.py), which captures messages.
+os.environ["SMTP_ENABLED"] = "false"
+os.environ["RATE_LIMIT_ENABLED"] = "true"
+os.environ["FRONTEND_URL"] = "http://127.0.0.1:5173"
 
 # ---------------------------------------------------------------- 2. now it is safe to import the app
 import pytest  # noqa: E402
@@ -68,8 +73,11 @@ def test_database():
 
 @pytest.fixture(autouse=True)
 def clean_tables():
-    """Each test starts with empty tables."""
+    """Each test starts with empty tables (and the default .env attendance rules)."""
+    from app.services.attendance_service import reset_rules_cache
+    reset_rules_cache()
     yield
+    reset_rules_cache()
     with engine.begin() as conn:
         conn.execute(text("SET FOREIGN_KEY_CHECKS = 0"))
         for table in reversed(Base.metadata.sorted_tables):
@@ -78,6 +86,18 @@ def clean_tables():
             # DELETE is much faster than TRUNCATE for the few rows a test creates
             conn.execute(text(f"DELETE FROM `{table.name}`"))
         conn.execute(text("SET FOREIGN_KEY_CHECKS = 1"))
+
+
+@pytest.fixture(autouse=True)
+def no_real_smtp(monkeypatch):
+    """Second safety net: any attempt to open a real SMTP connection fails the test."""
+    import smtplib
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("A test tried to open a real SMTP connection")
+
+    monkeypatch.setattr(smtplib, "SMTP", refuse)
+    monkeypatch.setattr(smtplib, "SMTP_SSL", refuse)
 
 
 @pytest.fixture

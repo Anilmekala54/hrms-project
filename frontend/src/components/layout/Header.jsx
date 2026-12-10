@@ -9,11 +9,11 @@ export default function Header({ onOpenMenu }) {
   const crumbs = usePageCrumbs()
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 sm:px-8">
+    <header className="sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-3 border-b border-line bg-surface px-4 pt-[env(safe-area-inset-top)] sm:px-8">
       <button
         type="button"
         onClick={onOpenMenu}
-        className="-ml-1 rounded-control p-1.5 text-ink-secondary hover:bg-page lg:hidden"
+        className="-ml-2 flex size-10 items-center justify-center rounded-control text-ink-secondary hover:bg-page lg:hidden"
         aria-label="Open menu"
       >
         <Menu size={20} />

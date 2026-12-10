@@ -34,6 +34,10 @@ for administrators and employees.
   is marked absent on them; optional holidays stay working days.
 - **Dashboards:** live company numbers for Admin/HR; a personal dashboard and profile for
   employees, who can update their own phone number and address.
+- **Installable app (PWA):** works on phones (320px and up), tablets and PCs, and can be
+  installed to the home screen on Android, iPhone and desktop browsers (needs HTTPS).
+  Only the app's own files are stored on the device, never HR data; attendance actions
+  are disabled while offline. See [DEPLOYMENT.md](DEPLOYMENT.md), section 9b.
 
 Planned next: attendance corrections, reports, settings (incl. editing leave allowances and attendance rules).
 
@@ -83,6 +87,10 @@ npm run dev
 
 Open <http://localhost:5173> and sign in with the admin account.
 
+The service worker (offline screen, install, update message) is **off** in `npm run dev`.
+To try it on your PC: `npm run build`, then `npm run preview` and open <http://127.0.0.1:4173>.
+If the app logo changes, replace `public/dotsoft-logo.png` and run `npm run icons`.
+
 ## Tests
 
 ```powershell
@@ -98,6 +106,9 @@ See [DEPLOYMENT.md](DEPLOYMENT.md): Ubuntu server, Nginx, HTTPS with Let's Encry
 systemd, and nightly MySQL backups.
 
 ## Security notes
+
+Admin password change, sign-in email change, **Forgot password**, SMTP setup and emergency
+recovery: see [ACCOUNT_SECURITY.md](ACCOUNT_SECURITY.md).
 
 - Secrets live only in `backend/.env` (never committed; see `.env.example`).
 - `ENVIRONMENT=production` refuses unsafe settings and hides the API docs.

@@ -53,3 +53,15 @@ export async function decideLeave(id, approve, note) {
   const { data } = await api.post(`/leave/requests/${id}/${approve ? 'approve' : 'reject'}`, note ? { note } : undefined)
   return data
 }
+
+/** One employee's balances for a year (default this year): { year, balances: [...] } */
+export async function getEmployeeBalances(employeeId, year) {
+  const { data } = await api.get(`/leave/employees/${employeeId}/balances`, { params: clean({ year }) })
+  return data
+}
+
+/** All of one employee's requests, newest first, any status */
+export async function getEmployeeLeaveRequests(employeeId) {
+  const { data } = await api.get(`/leave/employees/${employeeId}/requests`)
+  return data
+}

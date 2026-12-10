@@ -5,7 +5,7 @@ import Alert from '../components/common/Alert'
 import Button from '../components/common/Button'
 import FullPageSpinner from '../components/common/FullPageSpinner'
 import PasswordInput from '../components/common/PasswordInput'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { homePathFor } from '../routes/ProtectedRoute'
 import { COMPANY_NAME } from '../utils/constants'
 import { checkPassword } from '../utils/employeeValidation'
@@ -59,7 +59,7 @@ export default function ChangePassword() {
   }
 
   return (
-    <div className="flex min-h-svh items-center justify-center px-4 py-10">
+    <div className="flex min-h-svh items-center justify-center px-4 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
       <div className="w-full max-w-sm">
         <div className="rounded-panel border border-line bg-surface p-6 sm:p-8">
           <span className="flex size-10 items-center justify-center rounded-full bg-primary-tint text-primary">

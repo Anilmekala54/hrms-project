@@ -38,8 +38,8 @@ export const STAFF_NAV = [
   {
     heading: 'Insights',
     items: [
-      { to: '/reports', label: 'Reports', icon: BarChart3, soon: true },
-      { to: '/settings', label: 'Settings', icon: Settings, soon: true },
+      { to: '/reports', label: 'Reports', icon: BarChart3 },
+      { to: '/settings', label: 'Settings', icon: Settings },
     ],
   },
 ]

@@ -10,7 +10,7 @@ import Modal from '../components/common/Modal'
 import PageHeader from '../components/common/PageHeader'
 import HolidayDialog from '../components/holidays/HolidayDialog'
 import { usePageTitle } from '../components/layout/PageTitle'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import useApi from '../hooks/useApi'
 import { deleteHoliday, listHolidays } from '../services/holidayService'
 import { HOLIDAY_TYPES, isStaff } from '../utils/constants'
@@ -74,7 +74,7 @@ export default function Holidays() {
             {canEdit ? 'Add your company holidays so they are left out of leave and attendance.' : 'Holidays added by HR appear here.'}
           </EmptyState>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-140 text-[13px]">
               <thead className="bg-page">
                 <tr className="border-b border-line">

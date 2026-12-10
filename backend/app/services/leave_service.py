@@ -218,6 +218,19 @@ def list_requests(db: Session, state: LeaveStatus | None, department_id: int | N
     return {"counts": counts, "total": sum(counts.values()), "items": items}
 
 
+def requests_in_range(db: Session, start: date, end: date, department_id: int | None = None) -> list[LeaveRequest]:
+    """Every leave request (any status) that overlaps start..end, oldest first.
+    Used by the monthly Excel export."""
+    query = (
+        select(LeaveRequest).join(LeaveRequest.employee).options(*_LOAD)
+        .where(LeaveRequest.start_date <= end, LeaveRequest.end_date >= start)
+        .order_by(LeaveRequest.start_date, LeaveRequest.id)
+    )
+    if department_id:
+        query = query.where(Employee.department_id == department_id)
+    return db.scalars(query).unique().all()
+
+
 def pending_count(db: Session) -> int:
     return db.scalar(select(func.count(LeaveRequest.id)).where(LeaveRequest.status == LeaveStatus.PENDING))
 

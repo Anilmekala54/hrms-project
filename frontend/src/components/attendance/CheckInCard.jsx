@@ -1,5 +1,6 @@
 import { Check, Coffee, LogIn, LogOut, Play } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import useOnline from '../../pwa/useOnline'
 import { attendanceAction } from '../../services/attendanceService'
 import { ATTENDANCE_STATUS, clockTime, duration, stopwatch } from '../../utils/attendance'
 import { parseApiError } from '../../utils/errors'
@@ -17,6 +18,8 @@ export default function CheckInCard({ day, onChange }) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const elapsed = useElapsedSince(day)
+  const online = useOnline()
+  const sending = useRef(false)   // blocks a second tap before the first answer arrives
 
   const working = day.status === 'working'
   const onBreak = day.status === 'on_break'
@@ -27,7 +30,11 @@ export default function CheckInCard({ day, onChange }) {
   const workedSeconds = day.worked_seconds + (working ? elapsed : 0)
   const breakSeconds = day.break_seconds + (onBreak ? elapsed : 0)
 
+  // Only the server's answer changes what is shown: nothing is saved or shown as
+  // done unless the API confirms it (no offline queue).
   const run = async (action) => {
+    if (sending.current || !navigator.onLine) return
+    sending.current = true
     setBusy(action)
     setError('')
     try {
@@ -35,9 +42,11 @@ export default function CheckInCard({ day, onChange }) {
     } catch (err) {
       setError(parseApiError(err).message)
     } finally {
+      sending.current = false
       setBusy('')
     }
   }
+  const blocked = !!busy || !online
 
   const { rules } = day
   const statusLine = done
@@ -61,7 +70,7 @@ export default function CheckInCard({ day, onChange }) {
       : ATTENDANCE_STATUS[day.status]
 
   return (
-    <section className="grid overflow-hidden rounded-panel border border-line bg-surface md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
+    <section className="grid grid-cols-1 overflow-hidden rounded-panel border border-line bg-surface md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
       {/* Left: status, clock and buttons */}
       <div className="p-5 sm:p-7">
         <p className={`flex items-center gap-2 text-sm font-medium ${statusLine.className}`}>
@@ -76,17 +85,17 @@ export default function CheckInCard({ day, onChange }) {
         </p>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          {notIn && <Button icon={LogIn} loading={busy === 'check-in'} onClick={() => run('check-in')}>Check in</Button>}
+          {notIn && <Button icon={LogIn} loading={busy === 'check-in'} disabled={blocked} onClick={() => run('check-in')}>Check in</Button>}
           {working && (
             <>
-              <Button variant="secondary" icon={Coffee} loading={busy === 'break/start'} disabled={!!busy} onClick={() => run('break/start')}>Start break</Button>
-              <Button variant="dark" icon={LogOut} loading={busy === 'check-out'} disabled={!!busy} onClick={() => run('check-out')}>Check out</Button>
+              <Button variant="secondary" icon={Coffee} loading={busy === 'break/start'} disabled={blocked} onClick={() => run('break/start')}>Start break</Button>
+              <Button variant="dark" icon={LogOut} loading={busy === 'check-out'} disabled={blocked} onClick={() => run('check-out')}>Check out</Button>
             </>
           )}
           {onBreak && (
             <>
-              <Button icon={Play} loading={busy === 'break/end'} disabled={!!busy} onClick={() => run('break/end')}>End break</Button>
-              <Button variant="dark" icon={LogOut} loading={busy === 'check-out'} disabled={!!busy} onClick={() => run('check-out')}>Check out</Button>
+              <Button icon={Play} loading={busy === 'break/end'} disabled={blocked} onClick={() => run('break/end')}>End break</Button>
+              <Button variant="dark" icon={LogOut} loading={busy === 'check-out'} disabled={blocked} onClick={() => run('check-out')}>Check out</Button>
             </>
           )}
           {done && <Button disabled>Checked out</Button>}
@@ -99,6 +108,12 @@ export default function CheckInCard({ day, onChange }) {
             {done && 'See you tomorrow. Your day is saved.'}
           </p>
         </div>
+        {!online && !done && (
+          <Alert tone="info" className="mt-4">
+            You&apos;re offline. Connect to the internet to check in, take a break or check out.
+            Nothing is recorded until the server confirms it.
+          </Alert>
+        )}
         {error && <Alert className="mt-4">{error}</Alert>}
       </div>
 

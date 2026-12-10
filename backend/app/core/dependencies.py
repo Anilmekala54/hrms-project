@@ -13,7 +13,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.core.security import decode_access_token, token_issued_before
+from app.core.security import read_access_token, token_issued_before
 from app.database import get_db
 from app.models import User
 from app.models.enums import UserRole
@@ -44,10 +44,10 @@ def get_authenticated_user(
     if credentials is None:
         raise _unauthorized("Not authenticated")
 
-    decoded = decode_access_token(credentials.credentials)
-    if decoded is None:
+    claims = read_access_token(credentials.credentials)
+    if claims is None:
         raise _unauthorized("Invalid or expired token")
-    user_id, issued_at = decoded
+    user_id, issued_at, version = claims
 
     # Always load the user fresh, so role changes and deactivation apply at once.
     user = db.get(User, user_id)
@@ -55,8 +55,10 @@ def get_authenticated_user(
         raise _unauthorized("Invalid or expired token")
 
     # A password change/reset signs out every token issued before it.
-    if token_issued_before(issued_at, user.password_changed_at):
-        raise _unauthorized("Your password was changed. Please sign in again.")
+    # A password or email change signs out every token issued before it. The version
+    # check also catches tokens issued in the same second as the change.
+    if version != user.token_version or token_issued_before(issued_at, user.password_changed_at):
+        raise _unauthorized("Your sign-in details were changed. Please sign in again.")
     return user
 
 

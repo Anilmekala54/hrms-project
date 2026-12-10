@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, Enum, String
+from sqlalchemy import Boolean, DateTime, Enum, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -42,6 +42,11 @@ class User(TimestampMixin, Base):
     # When the password last changed (UTC). Tokens issued earlier are rejected,
     # so a reset signs out every old session.
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Copied into every token ("ver"). Raised on each password/email change, so
+    # all older tokens stop working at once, even ones issued in the same second.
+    token_version: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
 
     # One user -> zero or one employee
     employee: Mapped["Employee | None"] = relationship(

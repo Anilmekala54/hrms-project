@@ -21,10 +21,26 @@ export default function useMyAttendance({ withHistory = true } = {}) {
 
   const reloadToday = today.reload
   const reloadHistory = history.reload
+  // Check in on a laptop, check out on a phone: always show the server's latest
+  // state when the app is opened again, comes back to the front, or reconnects.
   useEffect(() => {
-    const onVisible = () => document.visibilityState === 'visible' && reloadToday()
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+    let last = Date.now()
+    const refresh = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 2000) return  // focus + visible fire together
+      last = Date.now()
+      reloadToday()
+    }
+    const onPageShow = (event) => event.persisted && refresh()   // restored from the back/forward cache
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    window.addEventListener('online', refresh)
+    window.addEventListener('pageshow', onPageShow)
+    return () => {
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('online', refresh)
+      window.removeEventListener('pageshow', onPageShow)
+    }
   }, [reloadToday])
 
   const setToday = today.setData

@@ -8,7 +8,10 @@ expiry. The role is always re-read from the database on each request,
 so changing or deactivating a user takes effect immediately.
 """
 
+import hashlib
+import secrets
 from datetime import datetime, timedelta, timezone
+from typing import NamedTuple
 
 import bcrypt
 from jose import JWTError, jwt
@@ -41,8 +44,8 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
 DUMMY_PASSWORD_HASH = hash_password("dummy-password-for-timing")
 
 
-def create_access_token(user_id: int) -> tuple[str, int]:
-    """Return (token, lifetime_in_seconds)."""
+def create_access_token(user_id: int, version: int = 0) -> tuple[str, int]:
+    """Return (token, lifetime_in_seconds). `version` is the user's token_version."""
     expires_in = settings.access_token_expire_minutes * 60
     now = datetime.now(timezone.utc)
     payload = {
@@ -50,27 +53,47 @@ def create_access_token(user_id: int) -> tuple[str, int]:
         "iat": now,
         "exp": now + timedelta(seconds=expires_in),
         "type": "access",
+        "ver": version,
     }
     token = jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
     return token, expires_in
 
 
+class AccessClaims(NamedTuple):
+    user_id: int
+    issued_at: int   # unix seconds
+    version: int     # the user's token_version when it was issued (0 for older tokens)
+
+
 def decode_access_token(token: str) -> tuple[int, int] | None:
     """Return (user_id, issued_at_unix_seconds) for a valid token, or None."""
+    claims = read_access_token(token)
+    return (claims.user_id, claims.issued_at) if claims else None
+
+
+def read_access_token(token: str) -> AccessClaims | None:
+    """All checked claims of a valid access token, or None."""
     try:
         payload = jwt.decode(
-            token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm]
+            token,
+            settings.jwt_secret_key,
+            algorithms=[settings.jwt_algorithm],
+            options={
+                "require_exp": True,
+                "require_sub": True,
+                "require_iat": True,
+            },
         )
     except JWTError:
         return None
 
     if payload.get("type") != "access":
         return None
+
     try:
-        return int(payload["sub"]), int(payload["iat"])
+        return AccessClaims(int(payload["sub"]), int(payload["iat"]), int(payload.get("ver", 0)))
     except (KeyError, TypeError, ValueError):
         return None
-
 
 def utc_now_seconds() -> datetime:
     """Current UTC time without microseconds (MySQL DATETIME would round them,
@@ -83,3 +106,16 @@ def token_issued_before(issued_at: int, moment: datetime | None) -> bool:
     if moment is None:
         return False
     return issued_at < int(moment.replace(tzinfo=timezone.utc).timestamp())
+
+
+# ---------------------------------------------------------------- one-time email links
+
+def new_link_token() -> tuple[str, str]:
+    """A random single-use token for an email link -> (token, sha256_hex).
+    Only the hash is stored; the token itself goes into the email."""
+    token = secrets.token_urlsafe(32)   # 256 bits from the OS's secure random source
+    return token, hash_link_token(token)
+
+
+def hash_link_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()

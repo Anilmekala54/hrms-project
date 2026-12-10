@@ -19,6 +19,7 @@ from app.schemas.leave import (
     PendingCount,
 )
 from app.services import leave_service as service
+from app.services.employee_service import get_employee_or_404
 
 router = APIRouter(prefix="/leave", tags=["Leave"])
 
@@ -79,6 +80,26 @@ def all_requests(
 ):
     result = service.list_requests(db, state, department_id)
     return {**result, "items": [LeaveRequestOut.build(r) for r in result["items"]]}
+
+
+@router.get("/employees/{employee_id}/balances", response_model=BalancesOut)
+def employee_balances(
+    employee_id: int,
+    year: int | None = Query(default=None, ge=2000, le=2100, description="Default: this year"),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_staff),
+):
+    """One employee's leave balances for a year (Admin/HR only).
+    The same numbers the employee sees on their own leave page."""
+    employee = get_employee_or_404(db, employee_id)
+    return service.balances(db, employee, year)
+
+
+@router.get("/employees/{employee_id}/requests", response_model=list[LeaveRequestOut])
+def employee_requests(employee_id: int, db: Session = Depends(get_db), _: User = Depends(require_staff)):
+    """Every leave request of one employee, newest first, any status (Admin/HR only)."""
+    employee = get_employee_or_404(db, employee_id)
+    return [LeaveRequestOut.build(r) for r in service.my_requests(db, employee)]
 
 
 @router.get("/pending-count", response_model=PendingCount)

@@ -4,6 +4,7 @@ const SIZES = {
   sm: 'size-7 text-[11px]',
   md: 'size-8 text-xs',
   lg: 'size-14 text-lg',
+  xl: 'size-20 text-2xl',
 }
 
 /** Initials avatar. "primary" tone is used for the signed-in user. */

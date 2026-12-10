@@ -1,4 +1,4 @@
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { homePathFor } from '../routes/ProtectedRoute'
 import Button from '../components/common/Button'
 
